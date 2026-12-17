@@ -39,3 +39,7 @@
 ## 2026-05-18 - Pre-normalizing large static search catalogs
 **Learning:** In browser catalog/library search interfaces with large datasets (~61k strings), executing Unicode normalization (`s.normalize('NFD')`) and regex transforms on every keystroke in React component render cycles blocks the UI thread for ~50ms+. Pre-normalizing paths once when catalog data arrives cuts per-keystroke search latency from ~55ms down to ~7-12ms (~5-8x speedup).
 **Action:** Always pre-normalize static text datasets during initial load/worker ingest rather than running string normalizations repeatedly inside search/filter loops.
+
+## 2026-12-13 - Bound the loop detector's repeated tail comparisons
+
+A long flat SID log makes the backward search compare nearly the same tail for every candidate period. Keep the direct scan for logs that reject quickly; after one log's worth of matching comparisons, compute all trailing match lengths in one linear pass. Reuse the original minimum run and smallest-period tie break. On 45,000 synthetic hashes, a constant log took 1,204.05 ms before and 0.51 ms after; a 347-frame repeat took 3.45 to 0.55 ms. Nonmatching logs cost about 0.11 ms more at that length. These are detector timings, not emulator timings.

@@ -33,6 +33,11 @@ void main(){
 }`;
 export const C64_BANDS = 40;
 
+// The mode of the C64 text screen (boot, directory, LOAD); the effects are 0 to 29.
+export const C64_SCREEN_MODE = 40;
+// One small shader per mode. With all of them in one shader the first draw stalled Safari for so long that the case and the screen opened without
+// their animations; with the mode as a constant the compiler drops the other effects.
+export const c64Fragment = (mode: number) => `#define MODE ${mode}\n${C64_FRAGMENT}`;
 export const c64Presets = ['Raster bars', 'Sprite multiplex', 'Char plasma', 'Voice ring', 'Rotozoom', 'Tunnel', 'Scope', 'Outrun', 'Open borders', 'DYCP scroller', 'FLD plasma', 'FLI picture', 'Linecrunch', 'Chess zoomer', 'AFLI plasma', 'Dot plotter', 'Parallax floor', 'Shadow cube', 'Rotating bars', 'Zoomscroll', 'Stick dancer', 'Noisefader', 'Chips DNA', 'Circle scroll', 'Balloons', 'Piano roll', 'Ghostbytes', 'Marchers', 'Phyllotaxis', 'Big sprites'];
 export const c64PresetKeys = ['raster-bars', 'sprite-multiplex', 'char-plasma', 'voice-ring', 'rotozoom', 'tunnel', 'scope', 'outrun', 'open-borders', 'dycp', 'fld', 'fli', 'linecrunch', 'chess-zoomer', 'afli-plasma', 'dot-plotter', 'parallax-floor', 'shadow-cube', 'rotating-bars', 'zoomscroll', 'stick-dancer', 'noisefader', 'chips-dna', 'circle-scroll', 'balloons', 'piano-roll', 'ghostbytes', 'marchers', 'phyllotaxis', 'big-sprites'];
 // What a PAL C64 could manage: 50 frames a second for raster and sprite work, every second frame for full-screen
@@ -172,9 +177,9 @@ export function seedFrom(text: string): [number, number, number] {
 }
 
 
-export const C64_FRAGMENT = `precision highp float;
+const C64_FRAGMENT = `precision highp float;
 uniform vec2 res;
-uniform float time, vtime, bass, mids, treble, mode;
+uniform float time, vtime, bass, mids, treble;
 uniform float spec[40];
 uniform float peaks[40];
 uniform float vl[6];
@@ -497,7 +502,7 @@ float scene(vec2 p){
   bool canFlash=true,openAll=false;
   float xm=floor(c.x/2.)*2.+1.;
   vec2 pm=vec2(xm-160.,c.y-100.)/100.;
-  int md=int(floor(mode+.5));
+  const int md=MODE;
   if(md==0){
     float o=0.,depth=-9.;
     // Six bars, one per SID voice (SID 1 voices 1-3 and SID 2 voices 1-3): the voice's level sets the bar's thickness and how far it swings, and

@@ -2810,3 +2810,9 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 /* A muted voice has no backlight: the unit's outer glow falls back to its resting value. */
 .c64-shell.is-playing .vu-unit:has(.vu-face.is-muted){box-shadow:0 0 4px 1px var(--source-glow),inset 0 0 2px var(--source-glow);transition-duration:.45s}
 @media(max-width:700px){.c64-shell .vu-toggle-wrap{height:32px;width:34px}.c64-shell .vu-unit .vu-strip .waveform-readout{height:32px}.c64-shell .vu-toggle{width:28px;height:28px}.c64-shell .vu-toggle-cap{left:3px;top:2px;width:22px;height:22px}}
+
+/* Tablets upright: the strip beside the round mute button is too narrow for four waveform icons in a row, so they sit two by two. */
+@media(min-width:701px) and (max-width:920px){
+  .c64-shell .vu-strip .wave-apertures{display:grid;grid-template-columns:repeat(2,auto);place-content:center;gap:3px 5px;padding:0}
+  .c64-shell .vu-unit .vu-strip .wave-apertures .wave-aperture{width:17px;min-width:0;height:14px}
+}

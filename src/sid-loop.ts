@@ -15,14 +15,40 @@ export const LOOP_MIN_END = 20;
 /** Length of the fade that finishes on the loop boundary. */
 export const LOOP_FADE_SECONDS = 4;
 
+// Z-array on the reversed log: z[p] counts the matching pairs at the tail
+// for period p. Reuse the last matching interval to visit the log in O(n)
+// time, even for silence or a long run of identical register hashes.
+function tailMatches(h: Uint32Array): Uint32Array<ArrayBuffer> {
+  const n = h.length;
+  const z = new Uint32Array(n);
+  let left = 0, right = 0;
+  for (let p = 1; p < n; p++) {
+    let run = p < right ? Math.min(right - p, z[p - left]) : 0;
+    while (p + run < n && h[n - 1 - run] === h[n - 1 - p - run]) run++;
+    z[p] = run;
+    if (p + run > right) { left = p; right = p + run; }
+  }
+  return z;
+}
+
 function scan(h: Uint32Array, times: Float64Array): { period: number; run: number } | null {
   const n = h.length;
   if (n < 2) return null;
   const minRun = Math.max(1, Math.ceil(LOOP_MIN_RUN_SECONDS * n / times[n - 1]));
   let best: { period: number; run: number } | null = null;
+  let walked = 0;
+  let tails: Uint32Array | null = null;
   for (let p = LOOP_MIN_FRAMES; p <= n - minRun; p++) {
-    let run = 0;
-    for (let i = n - 1; i - p >= 0 && h[i] === h[i - p]; i--) run++;
+    let run: number;
+    if (tails) run = tails[p];
+    else {
+      run = 0;
+      for (let i = n - 1; i - p >= 0 && h[i] === h[i - p]; i--) run++;
+      // Keep the cheap, allocation-free scan when most tails fail at once.
+      // Once it has repeated a whole log's worth of work, stop rescanning.
+      walked += run;
+      if (walked >= n) tails = tailMatches(h);
+    }
     // The longest trailing repeat belongs to the true loop: sub-patterns inside it stop matching sooner.
     if (run >= minRun && (!best || run > best.run)) best = { period: p, run };
   }

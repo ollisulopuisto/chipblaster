@@ -2046,10 +2046,11 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell .door-badge{position:absolute;top:50%;right:0;width:calc(100% - 30px);height:40px;box-sizing:border-box;overflow:hidden;transform:translateY(-50%);border:1px solid #6b6048;border-right:0;border-radius:4px 0 0 4px;background:var(--alu-grain) 0 0/300px 300px,linear-gradient(#e9e6db,#bcb7a6);box-shadow:0 0 0 2px #9c8f73,0 1px 0 3px #dccfac}
 .c64-shell .speaker-door.right .door-badge{right:auto;left:0;border-right:1px solid #6b6048;border-left:0;border-radius:0 4px 4px 0}
 .c64-shell .door-badge::before{content:'';position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(#c8453a 0 1px,#e08b36 1px 2px,#e3c645 2px 3px,#5a9f56 3px 4px,#3f75b4 4px)}
-.c64-shell .door-print{position:absolute;top:calc(50% - 3px);left:100%;display:flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap;transform:translate(-50%,-50%);color:#2b2a25}
-.c64-shell .speaker-door.right .door-print{left:0}
-.c64-shell .door-print b{font:800 15px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.3em;margin-right:-.3em}
-.c64-shell .door-print span{font:700 7px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.24em;margin-right:-.24em;color:#56554b}
+.c64-shell .door-print{position:absolute;top:calc(50% - 3px);right:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px;white-space:nowrap;transform:translateY(-50%);color:#2b2a25}
+/* Each half keeps a little clear of the seam, so no letter touches a door edge. */
+.c64-shell .speaker-door.right .door-print{right:auto;left:0;align-items:flex-start}
+.c64-shell .door-print b{font:800 15px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.3em;margin:0 -.02em 0 .24em}
+.c64-shell .door-print span{font:700 7px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.24em;margin:0 .12em 0 .32em;color:#56554b}
 .c64-shell .plate-slide .base-keys{grid-row:2;grid-column:1;justify-self:center}
 /* prototype finish */
 .c64-shell.jp .speaker-bay{background:repeating-linear-gradient(0deg,#0004 0 1px,#0000 1px 3px),repeating-linear-gradient(90deg,#fff1 0 1px,#0000 1px 3px),#171716;box-shadow:0 0 0 3px #0b0b0a,0 0 0 4px #c9c6bd,0 2px 3px 4px #0008}
@@ -2059,7 +2060,7 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell.jp .door-badge::before{content:none}
 .c64-shell.jp .door-print{top:50%;text-shadow:0 1px #fff9}
 }
-@media(min-width:561px) and (max-width:700px){.c64-shell .door-badge{width:calc(100% - 28px);height:34px}.c64-shell .door-print b{font-size:12px;letter-spacing:.22em;margin-right:-.22em}.c64-shell .door-print span{font-size:6px;letter-spacing:.14em;margin-right:-.14em}}
+@media(min-width:561px) and (max-width:700px){.c64-shell .door-badge{width:calc(100% - 28px);height:34px}.c64-shell .door-print b{font-size:12px;letter-spacing:.22em;margin:0 .03em 0 .22em}.c64-shell .door-print span{font-size:6px;letter-spacing:.14em;margin:0 .2em 0 .3em}}
 
 /* STEREO ENHANCE latches: raised when off, pushed in when on. No pilot light. */
 .c64-shell .eq-deck .wide-key::after{display:none!important}

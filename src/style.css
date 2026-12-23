@@ -2021,37 +2021,45 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 @media(max-width:700px){.c64-shell .eq-deck .space-band{top:3px}}
 @media(max-width:700px){.c64-shell .eq-deck .wide-key{min-width:0;padding:5px 9px 5px 5px;font-size:7px;letter-spacing:.04em}.c64-shell .eq-deck .wide-key::after{top:3px;right:3px;width:6px;height:6px}}
 
-/* Stereo enhance: three speakers are fixed in the baffle and never move. Two doors run on rails in front of them. Off, the doors stand at the
-   sides and cover the outer pair; on, they meet in the middle, cover the middle speaker and complete the name printed across them.
-   --step (middle to outer speaker) leaves a door clear of the uncovered speakers in both positions. Phones keep their single oval. */
-.c64-shell .base-plate .speaker-recess,.c64-shell .speaker-door{cursor:pointer}
-.c64-shell .base-plate .speaker-recess.middle,.c64-shell .speaker-track{display:none}
+/* Stereo enhance: three speakers are fixed on a dark baffle, sunk into the wood like a cassette bay. Two doors run inside the bay, so no rails
+   show. Off, they cover the outer pair; on, they meet in the middle and complete the badge that crosses both. src/panels.tsx moves them.
+   C64 finish: ribbed breadbin plastic with a metal badge. Prototype finish: brushed metal with engraved lettering. Phones keep their single oval. */
+.c64-shell .base-plate .speaker-recess{cursor:pointer}
+.c64-shell .base-plate .speaker-recess.middle,.c64-shell .speaker-track,.c64-shell .speaker-bay{display:none}
 @media(min-width:561px){
 .c64-shell .player-body>.base-plate.plate-slide{--d:clamp(72px,17vw,132px);--door:calc(var(--d) + 16px);--step:calc(var(--d) * 1.5 + 24px);grid-template-columns:1fr;grid-template-rows:auto auto;justify-items:center;row-gap:8px}
 .c64-shell .plate-slide .base-center{display:contents}
 .c64-shell .plate-slide .base-nameplate{display:none}
-.c64-shell .plate-slide .speaker-recess{grid-area:1/1;display:block!important;justify-self:center!important}
+.c64-shell .plate-slide .speaker-recess{grid-area:1/1;z-index:1;display:block!important;justify-self:center!important}
 .c64-shell .plate-slide .speaker-recess.left{transform:translateX(calc(var(--step) * -1))}
 .c64-shell .plate-slide .speaker-recess.right{transform:translateX(var(--step))}
-.c64-shell .speaker-track{grid-area:1/1;position:relative;z-index:2;display:block;width:calc(var(--step) * 2 + var(--door));height:var(--door);pointer-events:none}
-.c64-shell .speaker-track::before,.c64-shell .speaker-track::after{content:'';position:absolute;left:-6px;right:-6px;height:7px;border-radius:2px;background:linear-gradient(#17120d,#3a3027 40%,#8f8672 62%,#4b4236);box-shadow:0 1px #fff3,0 -1px #0006}
-.c64-shell .speaker-track::before{top:-5px}.c64-shell .speaker-track::after{bottom:-5px}
-.c64-shell .speaker-door{position:absolute;top:0;left:calc(50% - var(--door));width:var(--door);height:var(--door);overflow:hidden;box-sizing:border-box;pointer-events:auto;border:1px solid #7f7657;border-radius:3px 0 0 3px;background:var(--alu-grain) 0 0/300px 300px,linear-gradient(#e8dfc2,#c5bb98);box-shadow:inset 0 1px #fffb,inset 0 -2px #0002,0 4px 9px #0009;transition:transform .6s cubic-bezier(.5,0,.6,1);transition:transform .66s linear(0,.012 8%,.05 16%,.2 32%,.45 50%,.74 68%,1 84%,.982 90%,1)}
-.c64-shell .speaker-door.right{left:50%;border-radius:0 3px 3px 0}
-.c64-shell .plate-mono .speaker-door.left{transform:translateX(calc(var(--door) / 2 - var(--step)))}
-.c64-shell .plate-mono .speaker-door.right{transform:translateX(calc(var(--step) - var(--door) / 2))}
-.c64-shell .speaker-door::after{content:'';position:absolute;top:28%;bottom:28%;left:9px;width:9px;border-radius:2px;background:repeating-linear-gradient(#5d5540 0 1px,#fff6 1px 2px,#0000 2px 5px),#a89e7e;box-shadow:inset 0 1px 2px #0008,0 1px #fff8}
-.c64-shell .speaker-door.right::after{left:auto;right:9px}
-.c64-shell .door-print{position:absolute;top:50%;left:100%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;white-space:nowrap;cursor:inherit;transform:translate(-50%,-50%);color:#30382f}
+.c64-shell .speaker-bay,.c64-shell .speaker-track{grid-area:1/1;position:relative;display:block;width:calc(var(--step) * 2 + var(--door));height:var(--door);border-radius:5px}
+.c64-shell .speaker-bay{z-index:0;background:repeating-linear-gradient(0deg,#0003 0 1px,#0000 1px 3px),repeating-linear-gradient(90deg,#fff1 0 1px,#0000 1px 3px),linear-gradient(#1d1914,#2b251d);box-shadow:0 0 0 3px #16110c,0 0 0 5px #a1957a,0 -1px 0 5px #e4dabb,0 2px 3px 5px #0007}
+.c64-shell .speaker-track{z-index:2;overflow:hidden;pointer-events:none}
+.c64-shell .speaker-track::after{content:'';position:absolute;inset:0;z-index:2;border-radius:5px;box-shadow:inset 0 5px 7px #000a,inset 0 0 0 1px #0009,inset 6px 0 7px -4px #000a,inset -6px 0 7px -4px #000a}
+.c64-shell .speaker-door{position:absolute;top:0;left:calc(50% - var(--door));width:var(--door);height:var(--door);box-sizing:border-box;overflow:hidden;pointer-events:auto;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;background:repeating-linear-gradient(#0000 0 5px,#4a402f 5px 7px,#d9cba8 7px 8px),linear-gradient(90deg,#a5977a,#b9ab8c 30%,#b3a586);box-shadow:inset -1px 0 #5e5340,inset 1px 0 #d8caa7,0 0 9px #000b}
+.c64-shell .speaker-door.right{left:50%;box-shadow:inset 1px 0 #d8caa7,inset -1px 0 #5e5340,0 0 9px #000b}
+.c64-shell .speaker-door:active{cursor:grabbing}
+/* the finger pull: a smooth hollow moulded into the ribs */
+.c64-shell .speaker-door::after{content:'';position:absolute;top:50%;left:8px;width:13px;height:46px;transform:translateY(-50%);border-radius:7px;background:linear-gradient(90deg,#4b4130,#7f7359 55%,#a5977a);box-shadow:0 0 0 2px #b1a384,inset 0 3px 4px #0007,inset 0 -1px #e3d6b4}
+.c64-shell .speaker-door.right::after{left:auto;right:8px}
+.c64-shell .door-badge{position:absolute;top:50%;right:0;width:calc(100% - 30px);height:40px;box-sizing:border-box;overflow:hidden;transform:translateY(-50%);border:1px solid #6b6048;border-right:0;border-radius:4px 0 0 4px;background:var(--alu-grain) 0 0/300px 300px,linear-gradient(#e9e6db,#bcb7a6);box-shadow:0 0 0 2px #9c8f73,0 1px 0 3px #dccfac}
+.c64-shell .speaker-door.right .door-badge{right:auto;left:0;border-right:1px solid #6b6048;border-left:0;border-radius:0 4px 4px 0}
+.c64-shell .door-badge::before{content:'';position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(#c8453a 0 1px,#e08b36 1px 2px,#e3c645 2px 3px,#5a9f56 3px 4px,#3f75b4 4px)}
+.c64-shell .door-print{position:absolute;top:calc(50% - 3px);left:100%;display:flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap;transform:translate(-50%,-50%);color:#2b2a25}
 .c64-shell .speaker-door.right .door-print{left:0}
-.c64-shell .door-print b{font:800 17px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.32em;margin-right:-.32em}
-.c64-shell .door-print span{font:700 8px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.24em;margin-right:-.24em;color:#56604f}
+.c64-shell .door-print b{font:800 15px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.3em;margin-right:-.3em}
+.c64-shell .door-print span{font:700 7px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.24em;margin-right:-.24em;color:#56554b}
 .c64-shell .plate-slide .base-keys{grid-row:2;grid-column:1;justify-self:center}
-.c64-shell.jp .speaker-door{border-color:#7d7b74;background:var(--alu-grain) 0 0/300px 300px,linear-gradient(#e6e4de,#c3c0b8)}
+/* prototype finish */
+.c64-shell.jp .speaker-bay{background:repeating-linear-gradient(0deg,#0004 0 1px,#0000 1px 3px),repeating-linear-gradient(90deg,#fff1 0 1px,#0000 1px 3px),#171716;box-shadow:0 0 0 3px #0b0b0a,0 0 0 4px #c9c6bd,0 2px 3px 4px #0008}
+.c64-shell.jp .speaker-door{background:linear-gradient(#0000 10px,#0005 10px 11px,#fff9 11px 12px,#0000 12px calc(100% - 12px),#0005 calc(100% - 12px) calc(100% - 11px),#fff9 calc(100% - 11px) calc(100% - 10px),#0000 calc(100% - 10px)),var(--alu-grain) 0 0/300px 300px,linear-gradient(#e3e0d8,#b9b6ad);box-shadow:inset -1px 0 #7b7972,inset 1px 0 #fff,0 0 9px #000b}
+.c64-shell.jp .speaker-door::after{width:9px;background:linear-gradient(90deg,#4f4d48,#8d8a82 60%,#b9b6ad);box-shadow:0 1px 0 1px #fffa,inset 0 3px 4px #0007}
+.c64-shell.jp .speaker-door .door-badge{border:0;background:none;box-shadow:none}
+.c64-shell.jp .door-badge::before{content:none}
+.c64-shell.jp .door-print{top:50%;text-shadow:0 1px #fff9}
 }
-@media(min-width:561px) and (max-width:700px){.c64-shell .door-print b{font-size:13px;letter-spacing:.26em;margin-right:-.26em}.c64-shell .door-print span{font-size:7px;letter-spacing:.16em;margin-right:-.16em}}
-/* Reduced motion: the doors still slide, without the rebound. */
-@media(prefers-reduced-motion:reduce){.c64-shell .speaker-door{transition:transform .4s ease-out!important}}
+@media(min-width:561px) and (max-width:700px){.c64-shell .door-badge{width:calc(100% - 28px);height:34px}.c64-shell .door-print b{font-size:12px;letter-spacing:.22em;margin-right:-.22em}.c64-shell .door-print span{font-size:6px;letter-spacing:.14em;margin-right:-.14em}}
 
 /* STEREO ENHANCE latches: raised when off, pushed in when on. No pilot light. */
 .c64-shell .eq-deck .wide-key::after{display:none!important}
@@ -2159,7 +2167,7 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell .player-body>.now-playing-strip.title-console{min-height:36px}
 
 /* SET UP hatch: an opaque lid over MANUAL, CLICK, SID CORE and LAST.FM */
-.c64-shell .setup-hatch{position:relative;padding:8px 10px;border-radius:8px;background:linear-gradient(#2d332e,#3c443d);box-shadow:inset 0 3px 8px #000c,inset 0 -1px #fff2,0 1px #fff6;perspective:700px}
+.c64-shell .setup-hatch{position:relative;padding:8px 10px;border-radius:8px;background:linear-gradient(#2d332e,#3c443d);box-shadow:inset 0 3px 8px #000c,inset 0 -1px #fff2,0 1px #fff6}
 .c64-shell .plate-slide .setup-hatch{grid-row:2;grid-column:1;justify-self:center}
 .c64-shell .setup-hatch .base-keys{grid-row:auto;grid-column:auto;justify-self:auto}
 .c64-shell .setup-lid{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;border-radius:8px;
@@ -2167,27 +2175,27 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
  box-shadow:inset 0 -3px #9b8f74,inset 0 1px #fff7,0 3px 5px #4b412e66;font:800 9px "Arial Narrow",Arial,sans-serif;letter-spacing:.42em;color:#5a533f;transform-origin:50% 0;touch-action:manipulation}
 .c64-shell .setup-lid span{margin-right:-.42em}
 .c64-shell .setup-lid::before{content:'';position:absolute;left:10px;right:10px;top:9px;bottom:9px;border:1px solid #a89c80;border-radius:4px;opacity:.55;pointer-events:none}
-.c64-shell .setup-lid::after{content:'';position:absolute;left:50%;bottom:7px;width:64px;height:9px;transform:translateX(-50%);background:repeating-linear-gradient(90deg,#8a7e66 0 1px,#0000 1px 4px);opacity:.8}
+.c64-shell .setup-lid::after{content:'';position:absolute;left:50%;top:5px;width:64px;height:9px;transform:translateX(-50%);background:repeating-linear-gradient(90deg,#8a7e66 0 1px,#0000 1px 4px);opacity:.8}
 .c64-shell .setup-lid:focus-visible,.c64-shell .setup-tab:focus-visible{outline:2px solid #f5cd80;outline-offset:2px}
 .c64-shell .setup-tab{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:16px;margin-top:8px;padding:0;cursor:pointer;border:1px solid #8a7e65;border-radius:0 0 8px 8px;background:linear-gradient(#d3c7a9,#b7ab8d);box-shadow:inset 0 1px #fff7,inset 0 -2px #9b8f74;font:800 7px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.36em;color:#5a533f}
 .c64-shell .setup-tab span{margin-right:-.36em}
 .c64-shell .setup-tab::before,.c64-shell .setup-tab::after{content:'';width:34px;height:7px;background:repeating-linear-gradient(90deg,#8a7e66 0 1px,#0000 1px 4px);opacity:.75}
-.c64-shell .setup-hatch.is-closed .setup-tab{visibility:hidden}.c64-shell .setup-hatch.is-open .setup-lid{display:none}
-/* press in first, then swing up and vanish; closing plays the same in reverse */
-@keyframes lid-open{
- 0%{transform:translateY(0) scale(1) rotateX(0);opacity:1}
- 16%{transform:translateY(2px) scale(.982) rotateX(0);opacity:1;box-shadow:inset 0 -1px #9b8f74,inset 0 1px #fff4,0 1px 2px #4b412e66}
- 30%{transform:translateY(2px) scale(.982) rotateX(0);opacity:1;box-shadow:inset 0 -1px #9b8f74,inset 0 1px #fff4,0 1px 2px #4b412e66}
- 78%{transform:translateY(-2px) scale(1) rotateX(-84deg);opacity:1}
- 100%{transform:translateY(-4px) scale(1) rotateX(-90deg);opacity:0}}
-.c64-shell .setup-hatch.is-opening .setup-lid{animation:lid-open .9s cubic-bezier(.4,0,.3,1) both}
-.c64-shell .setup-hatch.is-closing .setup-lid{animation:lid-open .9s cubic-bezier(.4,0,.3,1) reverse both}
-.c64-shell .setup-hatch.is-opening .setup-tab{animation:tab-in .5s .45s ease both}
-.c64-shell .setup-hatch.is-closing .setup-tab{animation:tab-in .4s ease reverse both}
-@keyframes tab-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-/* Reduced motion: the lid folds up flat against its hinge, without the press, the swing or the perspective. */
-@keyframes lid-calm{from{transform:none}to{transform:scaleY(0)}}
-@media(prefers-reduced-motion:reduce){.c64-shell .setup-hatch .setup-lid,.c64-shell .setup-hatch .setup-tab{animation:none!important}.c64-shell .setup-hatch.is-opening .setup-lid{transform-origin:50% 0;animation:lid-calm .35s ease-out both!important}.c64-shell .setup-hatch.is-closing .setup-lid{transform-origin:50% 0;animation:lid-calm .35s ease-in reverse both!important}}
+/* The lid is a solid flap hinged along its bottom edge, like the drop-down door of a cassette deck. Its three visible sides are real planes:
+   the front (.setup-lid), the inside, and the top edge (.setup-tab), which faces the user when the flap lies open. src/panels.tsx turns it. */
+.c64-shell .setup-hatch{--thick:16px;padding-bottom:calc(var(--thick) + 14px)}
+.c64-shell .lid-well{position:absolute;inset:0;z-index:6;pointer-events:none;perspective:2000px;perspective-origin:50% -350px}
+.c64-shell .lid-flap{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:50% 100%}
+.c64-shell .lid-flap>*{pointer-events:auto;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.c64-shell .setup-lid,.c64-shell .setup-tab{cursor:grab}
+.c64-shell .setup-lid:active,.c64-shell .setup-tab:active{cursor:grabbing}
+.c64-shell .lid-inside{position:absolute;inset:-6px 0 0;border-radius:8px;transform:translateZ(calc(var(--thick) * -1)) rotateX(180deg);background:linear-gradient(#000a,#0000 60%),#33322f;box-shadow:inset 0 0 0 1px #000,inset 0 0 0 4px #45433f}
+.c64-shell .setup-lid span{position:relative}
+@media(max-width:700px){.c64-shell .lid-well{perspective-origin:50% -80px}}
+/* No outer shadow on the sides of the flap: Safari then drops the whole side while it turns. */
+.c64-shell .setup-lid{box-shadow:inset 0 1px #ffffff33!important}
+.c64-shell .lid-shade{position:absolute;inset:0;background:#000;opacity:calc(var(--fall,0) * .42);pointer-events:none}
+.c64-shell .setup-tab{position:absolute;left:0;top:0;height:var(--thick);margin:0;transform-origin:50% 0;transform:translateZ(calc(var(--thick) * -1)) rotateX(90deg);touch-action:manipulation}
+.c64-shell .setup-tab>span,.c64-shell .setup-tab::before,.c64-shell .setup-tab::after{transform:none}
 @media(max-width:520px){.c64-shell .setup-hatch .base-keys>.manual-key,.c64-shell .setup-hatch .base-keys>.click-selector,.c64-shell .setup-hatch .base-keys>.core-selector{max-width:none}}
 @media(max-width:520px){.c64-shell .setup-hatch{width:100%;box-sizing:border-box;align-self:stretch}.c64-shell .setup-hatch .base-keys{width:100%;justify-content:center}}
 @media(max-width:520px){.c64-shell .setup-hatch .base-keys{gap:6px}.c64-shell .setup-hatch .base-keys>.manual-key,.c64-shell .setup-hatch .base-keys>.click-selector,.c64-shell .setup-hatch .base-keys>.core-selector{width:calc(50% - 3px)!important;flex:0 0 calc(50% - 3px)!important;max-width:none!important}}
@@ -2349,14 +2357,13 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .device-stage>.c64-shell,.c64-shell{background:var(--wood) left top/var(--shell-pad,22px) 420px repeat-y,var(--wood) right top/var(--shell-pad,22px) 420px repeat-y,linear-gradient(100deg,transparent 18%,#ffffff40 42%,transparent 62%),var(--alu-grain) 0 0/300px 300px,linear-gradient(180deg,#e1dfd8,#c9c6be 38%,#adaba3)!important}
 .c64-shell .speaker-recess{border-color:#b9b7ae!important}
 .c64-shell .base-nameplate{background:var(--alu-grain) 0 0/300px 300px,linear-gradient(#e6e4de,#c3c0b8)!important;border-color:#7d7b74!important}
-.c64-shell .setup-lid{box-shadow:inset 0 1px #ffffff33,0 2px 0 #55524a,0 3px 4px #0008!important}
 /* Screws on the faceplate corners, a TONE group legend with its rule, disabled keys stay black */
 .device-stage>.c64-shell,.c64-shell{background:var(--screw) left var(--screw-x,calc(var(--shell-pad,22px) + 10px)) top 14px/12px 12px no-repeat,var(--screw) right var(--screw-x,calc(var(--shell-pad,22px) + 10px)) top 14px/12px 12px no-repeat,var(--screw) left var(--screw-x,calc(var(--shell-pad,22px) + 10px)) bottom 10px/12px 12px no-repeat,var(--screw) right var(--screw-x,calc(var(--shell-pad,22px) + 10px)) bottom 10px/12px 12px no-repeat,var(--wood) left top/var(--shell-pad,22px) 420px repeat-y,var(--wood) right top/var(--shell-pad,22px) 420px repeat-y,linear-gradient(100deg,transparent 18%,#ffffff40 42%,transparent 62%),var(--alu-grain) 0 0/300px 300px,linear-gradient(180deg,#e1dfd8,#c9c6be 38%,#adaba3)!important}
 .c64-shell .control-top .eq-deck{position:relative}
 .c64-shell .control-top .eq-deck::before{content:'TONE';position:absolute;left:10px;top:3px;font:700 8px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.2em;color:#1c1c1a}
 .c64-shell .control-top .eq-deck::after{content:'';position:absolute;left:52px;right:190px;top:7px;border-top:1px solid #8d8b84}
 @media(max-width:700px){.c64-shell .control-top .eq-deck::before,.c64-shell .control-top .eq-deck::after{display:none}}
-.c64-shell .setup-tab{background:var(--alu-grain) 0 0/300px 300px,linear-gradient(#e0ded7,#b6b3ab)!important;border-color:#6d6a63!important;color:#1c1c1a!important}
+.c64-shell .setup-tab{border:1px solid #060606!important;border-radius:3px;background:linear-gradient(#4a4946,#2b2a28 30%,#232220)!important;box-shadow:inset 0 1px #fff3!important;color:#d9d6ce!important}
 /* The tune browser follows the same materials: charcoal panels, black keys, warm paper list */
 .c64-shell .flip-back .hvsc .selector-block:not(#k){background:linear-gradient(#2a2a28,#1d1d1c)!important;border-color:#76736c!important}
 .c64-shell .flip-back .hvsc .loader-pagination button:not(#k):disabled{opacity:.45}
@@ -2525,7 +2532,7 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell:not(.jp) .boombox-brand .c64-badge::before{content:'';display:inline-block;width:46px;height:12px;margin-right:10px;vertical-align:-1px;transform:skewX(-18deg);background:linear-gradient(90deg,#c7523b 0 16.6%,#e08a2d 16.6% 33.3%,#e3c64a 33.3% 50%,#5fa650 50% 66.6%,#3c8fc2 66.6% 83.3%,#6c5eb5 83.3%)}
 @media(max-width:700px){.c64-shell:not(.jp) .boombox-brand .c64-badge::before{width:30px;height:9px;margin-right:6px}}
 .c64-shell:not(.jp) .control-top{background:linear-gradient(180deg,#ddd3b6,#c9bf9f)!important;border-color:#9a8f6e!important}
-.c64-shell:not(.jp) .base-nameplate,.c64-shell:not(.jp) .setup-tab{background:var(--alu-grain) 0 0/300px 300px,linear-gradient(#e8dfc2,#c5bb98)!important;border-color:#8a7f5f!important}
+.c64-shell:not(.jp) .base-nameplate{background:var(--alu-grain) 0 0/300px 300px,linear-gradient(#e8dfc2,#c5bb98)!important;border-color:#8a7f5f!important}
 /* Two finishes share one set of controls: the C64 legends and caps, or the prototype's original metal. */
 .c64-shell .jp-only,.c64-shell .c64-only{display:contents}
 .c64-shell:not(.jp) .jp-only{display:none!important}

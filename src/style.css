@@ -2024,7 +2024,7 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 /* Stereo enhance: three speakers are fixed on a dark baffle, sunk into the wood like a cassette bay. Two doors run inside the bay, so no rails
    show. Off, they cover the outer pair; on, they meet in the middle and complete the badge that crosses both. src/panels.tsx moves them.
    C64 finish: ribbed breadbin plastic with a metal badge. Prototype finish: brushed metal with engraved lettering. Phones keep their single oval. */
-.c64-shell .base-plate .speaker-recess{cursor:pointer}
+@media(max-width:560px){.c64-shell .base-plate .speaker-recess{cursor:pointer}}
 .c64-shell .base-plate .speaker-recess.middle,.c64-shell .speaker-track,.c64-shell .speaker-bay{display:none}
 @media(min-width:561px){
 .c64-shell .player-body>.base-plate.plate-slide{--d:clamp(72px,17vw,132px);--door:calc(var(--d) + 16px);--step:calc(var(--d) * 1.5 + 24px);grid-template-columns:1fr;grid-template-rows:auto auto;justify-items:center;row-gap:8px}

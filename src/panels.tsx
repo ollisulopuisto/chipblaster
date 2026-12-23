@@ -1,5 +1,6 @@
 // The two moving panels of the base plate: the sliding doors in front of the speakers and the drop-down control lid.
 // Both can be tapped, or moved by finger: the panel then follows the finger, and keeps the speed the finger gave it when let go.
+import { splitLine } from './logic';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -131,19 +132,6 @@ function usePanel(root: React.RefObject<HTMLElement | null>, on: boolean, onChan
 }
 
 /** Doors in front of three fixed speakers. Off, they cover the outer pair; on, they meet and cover the middle one. Linked, as if by a cord. */
-// The seam between the doors must run between two letters, so each line is split at the letter gap nearest its middle.
-// Widths are rough (narrow, normal, wide); they only have to pick the right gap.
-const splitLine = (text: string): [string, string] => {
-  const w = Array.from(text, c => /[I1 .]/.test(c) ? .8 : /[MW]/.test(c) ? 1.3 : 1);
-  const half = w.reduce((a, b) => a + b, 0) / 2;
-  let best = 0, off = Infinity, x = 0;
-  for (let i = 1; i < text.length; i++) {
-    x += w[i - 1];
-    if (text[i] !== ' ' && text[i - 1] !== ' ' && Math.abs(x - half) < off) { off = Math.abs(x - half); best = i; }
-  }
-  return [text.slice(0, best), text.slice(best)];
-};
-
 export function SpeakerDoors({ wide, onChange, onLatch, onName, subtitle }: { wide: boolean; onChange: (on: boolean) => void; onLatch: () => void; onName: () => void; subtitle: string }) {
   const root = useRef<HTMLDivElement>(null), left = useRef<HTMLDivElement>(null), right = useRef<HTMLDivElement>(null);
   usePanel(root, wide, onChange, {

@@ -68,6 +68,8 @@ npm ci
 npm run dev       # dev server, URL printed by Vite
 npm run build     # production build in dist/
 npm run preview   # serve the build
+npm test            # logic tests, no browser
+npm run test:browser  # builds the site and uses it in Chromium (once: npx playwright install chromium)
 ```
 
 No server component is needed. The player fetches individual SID files from the Modland HVSC mirror, so the mirror must be reachable and allow browser (CORS) access. Recently played tunes are cached in the browser (up to 100 entries, subject to storage limits). Favorites and cached tunes stay local to each browser and origin; they do not sync between devices or domains.

@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SID worker reload test</title>
+<script type="module">
+// Two-subtune PSID, written here so the test does not need a tune download.
+function tone(frequencyHigh) {
+  const program = [
+    0xa9, 0, 0x8d, 0x00, 0xd4,                    // Frequency low byte
+    0xa9, frequencyHigh, 0x8d, 0x01, 0xd4,        // Frequency high byte
+    0xa9, 0, 0x8d, 0x05, 0xd4,                    // Attack/decay
+    0xa9, 0xf0, 0x8d, 0x06, 0xd4,                 // Sustain/release
+    0xa9, 0x21, 0x8d, 0x04, 0xd4,                 // Sawtooth and gate
+    0xa9, 0x0f, 0x8d, 0x18, 0xd4,                 // Volume
+    0x60, 0x60,                                   // Return from init and play
+  ];
+  const headerSize = 0x7c;
+  const address = 0x1000;
+  const bytes = new Uint8Array(headerSize + program.length);
+  bytes.set([0x50, 0x53, 0x49, 0x44]); // PSID
+  const header = new DataView(bytes.buffer);
+  for (const [offset, value] of [
+    [4, 2], [6, headerSize], [8, address], [10, address],
+    [12, address + program.length - 1], [14, 2], [16, 1], [118, 0x14],
+  ]) header.setUint16(offset, value);
+  bytes.set(program, headerSize);
+  return bytes;
+}
+
+async function run(engine, sampleRate, plan) {
+  const workerPath = new URL(location.href).searchParams.get('worker');
+  const worker = new Worker(workerPath, { type: 'module' });
+  const { port1, port2 } = new MessageChannel();
+  const chunks = [];
+  let pending;
+  function send(command, transfer = []) {
+    return new Promise((resolve, reject) => {
+      const settle = (callback, value) => {
+        clearTimeout(timer);
+        pending = undefined;
+        callback(value);
+      };
+      const timer = setTimeout(() => settle(reject, new Error(`${command.type} timed out`)), 8000);
+      pending = { resolve: value => settle(resolve, value), reject: error => settle(reject, error) };
+      worker.postMessage(command, transfer);
+    });
+  }
+  worker.onmessage = ({ data }) => {
+    if (data.type === 'ready') pending?.resolve();
+    if (data.type === 'error') pending?.reject(Error(data.message));
+  };
+  worker.onerror = event => pending?.reject(Error(event.message));
+  port1.onmessage = ({ data }) => {
+    if (data.type === 'loaded') port1.postMessage({ type: 'need', frames: 4096 });
+    if (data.type === 'chunk') pending?.resolve(data);
+  };
+  try {
+    await send({ type: 'init', engine, sampleRate, port: port2 }, [port2]);
+    for (const [i, [frequency, subtune]] of plan.entries()) {
+      const { gen, l, r } = await send({ type: 'load', bytes: tone(frequency), subtune, gen: i + 1 });
+      const peak = samples => samples.reduce((max, x) => Math.max(max, Math.abs(x)), 0);
+      chunks.push({ gen, lengths: [l.length, r.length], peaks: [peak(l), peak(r)] });
+    }
+    return { engine, sampleRate, expected: plan.length, chunks };
+  } catch (error) {
+    return { engine, sampleRate, expected: plan.length, chunks, error: String(error) };
+  } finally {
+    port1.close();
+    worker.terminate();
+  }
+}
+
+const switches = [[27, 0], [42, 0], [27, 1], [42, 1]];
+const results = [];
+for (const [engine, rate, plan] of [
+  ['sidlite', 44100, switches],
+  ['residfp', 44100, switches],
+  ['sidlite', 48000, [[42, 1], [42, 1], [27, 0]]],
+]) results.push(await run(engine, rate, plan));
+await fetch('/result', { method: 'POST', body: JSON.stringify(results) });
+</script>

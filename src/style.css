@@ -2185,7 +2185,9 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell .setup-hatch.is-opening .setup-tab{animation:tab-in .5s .45s ease both}
 .c64-shell .setup-hatch.is-closing .setup-tab{animation:tab-in .4s ease reverse both}
 @keyframes tab-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.c64-shell .setup-hatch .setup-lid,.c64-shell .setup-hatch .setup-tab{animation:none!important}}
+/* Reduced motion: the lid folds up flat against its hinge, without the press, the swing or the perspective. */
+@keyframes lid-calm{from{transform:none}to{transform:scaleY(0)}}
+@media(prefers-reduced-motion:reduce){.c64-shell .setup-hatch .setup-lid,.c64-shell .setup-hatch .setup-tab{animation:none!important}.c64-shell .setup-hatch.is-opening .setup-lid{transform-origin:50% 0;animation:lid-calm .35s ease-out both!important}.c64-shell .setup-hatch.is-closing .setup-lid{transform-origin:50% 0;animation:lid-calm .35s ease-in reverse both!important}}
 @media(max-width:520px){.c64-shell .setup-hatch .base-keys>.manual-key,.c64-shell .setup-hatch .base-keys>.click-selector,.c64-shell .setup-hatch .base-keys>.core-selector{max-width:none}}
 @media(max-width:520px){.c64-shell .setup-hatch{width:100%;box-sizing:border-box;align-self:stretch}.c64-shell .setup-hatch .base-keys{width:100%;justify-content:center}}
 @media(max-width:520px){.c64-shell .setup-hatch .base-keys{gap:6px}.c64-shell .setup-hatch .base-keys>.manual-key,.c64-shell .setup-hatch .base-keys>.click-selector,.c64-shell .setup-hatch .base-keys>.core-selector{width:calc(50% - 3px)!important;flex:0 0 calc(50% - 3px)!important;max-width:none!important}}

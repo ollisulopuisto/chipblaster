@@ -148,7 +148,7 @@ export function SpeakerDoors({ wide, onChange, onLatch, onName, subtitle }: { wi
   const root = useRef<HTMLDivElement>(null), left = useRef<HTMLDivElement>(null), right = useRef<HTMLDivElement>(null);
   usePanel(root, wide, onChange, {
     // The travel of a door is exactly its own width.
-    draw: p => { left.current!.style.transform = `translateX(${(p - 1) * 100}%)`; right.current!.style.transform = `translateX(${(1 - p) * 100}%)`; },
+    draw: p => { const rest = p === 0 ? 'off' : p === 1 ? 'on' : ''; if (root.current!.dataset.rest !== rest) root.current!.dataset.rest = rest; left.current!.style.transform = `translateX(${(p - 1) * 100}%)`; right.current!.style.transform = `translateX(${(1 - p) * 100}%)`; },
     force: (_p, v, target) => (target ? 7 : -7) - 1.5 * v,
     bounce: () => 0.16,
     onStop: onLatch

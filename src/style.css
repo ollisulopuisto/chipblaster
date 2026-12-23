@@ -2222,7 +2222,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
    for real (clip-path), so the page behind it shows through; the shadow moves to the parent so it follows the cut. */
 .c64-shell .screen-carriage{--screen-inset:1.25%}
 .c64-shell{--shell-pad:22px;--cut-w:calc(var(--shell-pad) + 4px);clip-path:polygon(-200px -400px,calc(100% + 200px) -400px,calc(100% + 200px) var(--neck-top,0px),calc(100% - var(--cut-w)) var(--neck-top,0px),calc(100% - var(--cut-w)) calc(var(--neck-top,0px) + var(--neck-h,0px)),calc(100% + 200px) calc(var(--neck-top,0px) + var(--neck-h,0px)),calc(100% + 200px) calc(100% + 400px),-200px calc(100% + 400px),-200px calc(var(--neck-top,0px) + var(--neck-h,0px)),var(--cut-w) calc(var(--neck-top,0px) + var(--neck-h,0px)),var(--cut-w) var(--neck-top,0px),-200px var(--neck-top,0px))}
-.device-stage{filter:drop-shadow(0 0 .7px #8d8067) drop-shadow(0 10px 11px #0003)}
 @media(max-width:700px){.c64-shell .screen-carriage{--screen-inset:12px}.c64-shell{--shell-pad:9px;--cut-w:calc(12px + var(--shell-pad) + 4px)}}
 
 /* The screen sits a little behind the case: the case walls and the header shade its edges. */
@@ -2329,7 +2328,9 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 :root{--alu-grain:url('./textures/alu-grain.png');--wood:url('./textures/wood.jpg');--screw:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cdefs%3E%3CradialGradient id='s' cx='.35' cy='.3' r='.8'%3E%3Cstop offset='0' stop-color='%23f4f2ec'/%3E%3Cstop offset='.6' stop-color='%23b4b1a8'/%3E%3Cstop offset='1' stop-color='%237d7a72'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='6' cy='6' r='5' fill='url(%23s)' stroke='%235e5b54' stroke-width='.8'/%3E%3Cpath d='M3.2 6h5.6M6 3.2v5.6' stroke='%2347453f' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
  --alu-hi:#ecebe5;--alu-mid:#d2d0c9;--alu-lo:#b4b2aa;--alu-edge:#8d8b84;--ink:#1c1c1a;--black-1:#3a3a38;--black-2:#1e1e1d;--black-3:#121211}
 /* Shell: aluminium face, walnut cheeks */
-.device-stage>.c64-shell,.c64-shell{background:var(--wood) left top/var(--shell-pad,22px) 420px repeat-y,var(--wood) right top/var(--shell-pad,22px) 420px repeat-y,linear-gradient(100deg,transparent 18%,#ffffff55 42%,transparent 62%),var(--alu-grain) 0 0/300px 300px,linear-gradient(180deg,var(--alu-hi),var(--alu-mid) 38%,var(--alu-lo))!important;border:1px solid #6f6d66!important;border-radius:14px 14px 9px 9px!important;box-shadow:inset 0 1px 0 #fffc,inset 0 -2px 4px #0003!important}
+.device-stage>.c64-shell,.c64-shell{background:var(--wood) left top/var(--shell-pad,22px) 420px repeat-y,var(--wood) right top/var(--shell-pad,22px) 420px repeat-y,linear-gradient(100deg,transparent 18%,#ffffff55 42%,transparent 62%),var(--alu-grain) 0 0/300px 300px,linear-gradient(180deg,var(--alu-hi),var(--alu-mid) 38%,var(--alu-lo))!important;border:1px solid #6f6d66!important;border-radius:14px 14px 9px 9px!important;box-shadow:inset 0 1px 0 #fffc,inset 0 -2px 4px #0003,0 0 1px #8d8067,0 10px 22px #0003!important}
+/* The shadow belongs to the case and to the handle, each on its own. One filter over the whole device would be worked out again each time a needle moves. */
+.c64-shell .handle-pocket::before{filter:drop-shadow(0 0 .7px #8d8067) drop-shadow(0 10px 11px #0003)}
 .c64-shell::before{background:linear-gradient(#0000,#0000 40%,#f4f2ec 42%,#c9c6be 55%,#8d8b84 92%,#4f4d47 100%)!important}
 .c64-shell>.case-seam{background:linear-gradient(#4f4d47 0,#8d8b84 8%,#e7e5df 55%,#cfcdc5 100%)!important;box-shadow:0 2px 3px #0004!important}
 /* Handle: black rubber grip */
@@ -2842,3 +2843,5 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
   .c64-shell .vu-strip .wave-apertures{display:grid;grid-template-columns:repeat(2,auto);place-content:center;gap:3px 5px;padding:0}
   .c64-shell .vu-unit .vu-strip .wave-apertures .wave-aperture{width:17px;min-width:0;height:14px}
 }
+/* A door is one picture that slides; it is not painted again on the way. */
+.c64-shell .speaker-track:not([data-rest=off]):not([data-rest=on]) .speaker-door{will-change:transform}

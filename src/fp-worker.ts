@@ -108,7 +108,9 @@ async function pump() {
 
 // Commands run one at a time: a reload disposes the engine, which must not happen while another command still uses it.
 let chain: Promise<void> = Promise.resolve();
-self.onmessage = (e: MessageEvent<Cmd>) => {
+// SIDLite's loader is a chunk of its own that imports helpers from this file, and Safari then runs this file a second time in the same worker.
+// The copy has no sink; if it took over the messages, every tune after the first would be silent. Only the first run may listen.
+if (!self.onmessage) self.onmessage = (e: MessageEvent<Cmd>) => {
   if (e.data.type === 'cancelSeek') { seekCancelled = true; return; }
   chain = chain.then(() => handle(e.data));
 };

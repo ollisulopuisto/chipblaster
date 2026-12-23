@@ -2021,25 +2021,37 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 @media(max-width:700px){.c64-shell .eq-deck .space-band{top:3px}}
 @media(max-width:700px){.c64-shell .eq-deck .wide-key{min-width:0;padding:5px 9px 5px 5px;font-size:7px;letter-spacing:.04em}.c64-shell .eq-deck .wide-key::after{top:3px;right:3px;width:6px;height:6px}}
 
-/* Stereo enhance: off shows one speaker centred; on, that speaker lifts and slides left while a second slides out from behind it to the right
-   (a motorised changer). Phones keep their single oval. Clicking a speaker toggles too. */
-.c64-shell .base-plate .speaker-recess{cursor:pointer}
+/* Stereo enhance: three speakers are fixed in the baffle and never move. Two doors run on rails in front of them. Off, the doors stand at the
+   sides and cover the outer pair; on, they meet in the middle, cover the middle speaker and complete the name printed across them.
+   --step (middle to outer speaker) leaves a door clear of the uncovered speakers in both positions. Phones keep their single oval. */
+.c64-shell .base-plate .speaker-recess,.c64-shell .speaker-door{cursor:pointer}
+.c64-shell .base-plate .speaker-recess.middle,.c64-shell .speaker-track{display:none}
 @media(min-width:561px){
-.c64-shell .player-body>.base-plate.plate-slide{container-type:inline-size;grid-template-columns:1fr;grid-template-rows:auto auto;justify-items:center;row-gap:8px}
+.c64-shell .player-body>.base-plate.plate-slide{--d:clamp(72px,17vw,132px);--door:calc(var(--d) + 16px);--step:calc(var(--d) * 1.5 + 24px);grid-template-columns:1fr;grid-template-rows:auto auto;justify-items:center;row-gap:8px}
 .c64-shell .plate-slide .base-center{display:contents}
-.c64-shell .plate-slide .speaker-recess{grid-area:1/1;display:block!important;justify-self:center!important;transition:transform .64s cubic-bezier(.55,0,.25,1) .16s,filter .4s ease .2s}
-.c64-shell .plate-slide .speaker-recess.left{transform:translateX(calc(-25cqw - 45px));z-index:2}
-.c64-shell .plate-slide .speaker-recess.right{transform:translateX(calc(25cqw + 45px));z-index:1}
-.c64-shell .plate-slide.plate-mono .speaker-recess.left,.c64-shell .plate-slide.plate-mono .speaker-recess.right{transform:none}
-.c64-shell .plate-slide.plate-mono .speaker-recess.right{filter:brightness(.8)}
-.c64-shell .plate-slide .base-nameplate{grid-area:1/1;align-self:center;justify-self:center;opacity:1;transition:opacity .35s ease .55s}
-.c64-shell .plate-slide.plate-mono .base-nameplate{opacity:0;pointer-events:none;transition:opacity .15s ease 0s}
+.c64-shell .plate-slide .base-nameplate{display:none}
+.c64-shell .plate-slide .speaker-recess{grid-area:1/1;display:block!important;justify-self:center!important}
+.c64-shell .plate-slide .speaker-recess.left{transform:translateX(calc(var(--step) * -1))}
+.c64-shell .plate-slide .speaker-recess.right{transform:translateX(var(--step))}
+.c64-shell .speaker-track{grid-area:1/1;position:relative;z-index:2;display:block;width:calc(var(--step) * 2 + var(--door));height:var(--door);pointer-events:none}
+.c64-shell .speaker-track::before,.c64-shell .speaker-track::after{content:'';position:absolute;left:-6px;right:-6px;height:7px;border-radius:2px;background:linear-gradient(#17120d,#3a3027 40%,#8f8672 62%,#4b4236);box-shadow:0 1px #fff3,0 -1px #0006}
+.c64-shell .speaker-track::before{top:-5px}.c64-shell .speaker-track::after{bottom:-5px}
+.c64-shell .speaker-door{position:absolute;top:0;left:calc(50% - var(--door));width:var(--door);height:var(--door);overflow:hidden;box-sizing:border-box;pointer-events:auto;border:1px solid #7f7657;border-radius:3px 0 0 3px;background:var(--alu-grain) 0 0/300px 300px,linear-gradient(#e8dfc2,#c5bb98);box-shadow:inset 0 1px #fffb,inset 0 -2px #0002,0 4px 9px #0009;transition:transform .6s cubic-bezier(.5,0,.6,1);transition:transform .66s linear(0,.012 8%,.05 16%,.2 32%,.45 50%,.74 68%,1 84%,.982 90%,1)}
+.c64-shell .speaker-door.right{left:50%;border-radius:0 3px 3px 0}
+.c64-shell .plate-mono .speaker-door.left{transform:translateX(calc(var(--door) / 2 - var(--step)))}
+.c64-shell .plate-mono .speaker-door.right{transform:translateX(calc(var(--step) - var(--door) / 2))}
+.c64-shell .speaker-door::after{content:'';position:absolute;top:28%;bottom:28%;left:9px;width:9px;border-radius:2px;background:repeating-linear-gradient(#5d5540 0 1px,#fff6 1px 2px,#0000 2px 5px),#a89e7e;box-shadow:inset 0 1px 2px #0008,0 1px #fff8}
+.c64-shell .speaker-door.right::after{left:auto;right:9px}
+.c64-shell .door-print{position:absolute;top:50%;left:100%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;white-space:nowrap;cursor:inherit;transform:translate(-50%,-50%);color:#30382f}
+.c64-shell .speaker-door.right .door-print{left:0}
+.c64-shell .door-print b{font:800 17px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.32em;margin-right:-.32em}
+.c64-shell .door-print span{font:700 8px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.24em;margin-right:-.24em;color:#56604f}
 .c64-shell .plate-slide .base-keys{grid-row:2;grid-column:1;justify-self:center}
-.c64-shell .plate-slide.plate-moving .speaker-recess.left{animation:speaker-lift .82s ease-in-out}
-@keyframes speaker-lift{0%,100%{translate:0 0}22%,68%{translate:0 -9px}}
+.c64-shell.jp .speaker-door{border-color:#7d7b74;background:var(--alu-grain) 0 0/300px 300px,linear-gradient(#e6e4de,#c3c0b8)}
 }
-/* Reduced motion: the speakers still slide apart, without the lift. */
-@media(prefers-reduced-motion:reduce){.c64-shell .plate-slide .speaker-recess{transition:transform .4s ease-out!important}.c64-shell .plate-slide .base-nameplate{transition:none!important}.c64-shell .plate-slide.plate-moving .speaker-recess.left{animation:none}}
+@media(min-width:561px) and (max-width:700px){.c64-shell .door-print b{font-size:13px;letter-spacing:.26em;margin-right:-.26em}.c64-shell .door-print span{font-size:7px;letter-spacing:.16em;margin-right:-.16em}}
+/* Reduced motion: the doors still slide, without the rebound. */
+@media(prefers-reduced-motion:reduce){.c64-shell .speaker-door{transition:transform .4s ease-out!important}}
 
 /* STEREO ENHANCE latches: raised when off, pushed in when on. No pilot light. */
 .c64-shell .eq-deck .wide-key::after{display:none!important}
@@ -2173,7 +2185,9 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell .setup-hatch.is-opening .setup-tab{animation:tab-in .5s .45s ease both}
 .c64-shell .setup-hatch.is-closing .setup-tab{animation:tab-in .4s ease reverse both}
 @keyframes tab-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.c64-shell .setup-hatch .setup-lid,.c64-shell .setup-hatch .setup-tab{animation:none!important}}
+/* Reduced motion: the lid folds up flat against its hinge, without the press, the swing or the perspective. */
+@keyframes lid-calm{from{transform:none}to{transform:scaleY(0)}}
+@media(prefers-reduced-motion:reduce){.c64-shell .setup-hatch .setup-lid,.c64-shell .setup-hatch .setup-tab{animation:none!important}.c64-shell .setup-hatch.is-opening .setup-lid{transform-origin:50% 0;animation:lid-calm .35s ease-out both!important}.c64-shell .setup-hatch.is-closing .setup-lid{transform-origin:50% 0;animation:lid-calm .35s ease-in reverse both!important}}
 @media(max-width:520px){.c64-shell .setup-hatch .base-keys>.manual-key,.c64-shell .setup-hatch .base-keys>.click-selector,.c64-shell .setup-hatch .base-keys>.core-selector{max-width:none}}
 @media(max-width:520px){.c64-shell .setup-hatch{width:100%;box-sizing:border-box;align-self:stretch}.c64-shell .setup-hatch .base-keys{width:100%;justify-content:center}}
 @media(max-width:520px){.c64-shell .setup-hatch .base-keys{gap:6px}.c64-shell .setup-hatch .base-keys>.manual-key,.c64-shell .setup-hatch .base-keys>.click-selector,.c64-shell .setup-hatch .base-keys>.core-selector{width:calc(50% - 3px)!important;flex:0 0 calc(50% - 3px)!important;max-width:none!important}}

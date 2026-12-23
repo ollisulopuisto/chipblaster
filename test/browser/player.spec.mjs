@@ -1,0 +1,211 @@
+import { test as base, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { hertz, tone } from './tunes.mjs';
+
+const COMMANDO = 'MUSICIANS/H/Hubbard_Rob/Commando.sid';
+const CATALOG = JSON.parse(readFileSync(new URL('../../src/hvsc-index.json', import.meta.url), 'utf8'));
+// Tunes that lie next to each other in the catalog get different notes, so the ear can tell which one plays.
+const pitchOf = (path) => 0x1000 + (CATALOG.indexOf(path) % 8) * 0x400;
+const link = (path) => '/?tune=' + encodeURIComponent(path);
+
+// Every tune comes from tunes.mjs, nothing else leaves the machine, and an error in the page fails the test.
+const test = base.extend({
+  chips: [1, { option: true }],
+  page: async ({ page, chips, baseURL }, use) => {
+    const errors = [];
+    await page.addInitScript(listen);
+    page.on('pageerror', e => errors.push(e.message));
+    // When an engine breaks, the app says so here and lets the old engine play on. Blocked requests are the test's own doing.
+    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+    await page.route(url => !url.href.startsWith(baseURL) && url.protocol.startsWith('http'), r => /modland/.test(r.request().url())
+      ? r.fulfill({ body: tone({ chips, pitch: pitchOf(decodeURIComponent(r.request().url().split('/HVSC/')[1])) }), headers: { 'access-control-allow-origin': '*' } })
+      : r.abort());
+    await use(page);
+    expect(errors, 'errors in the page').toEqual([]);
+  },
+});
+
+const playKey = (page) => page.locator('.play-depth');
+const songKey = (page, which) => page.locator('.transport-controls').getByLabel(which + ' song');
+// Listens to what is really sent to the speakers. The meters' own figure stays at its last value when the music ends.
+const listen = () => {
+  const taps = window.__taps = new Map(), connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (to, ...rest) {
+    if (to instanceof AudioDestinationNode) {
+      if (!taps.has(to.context)) { const a = to.context.createAnalyser(); a.fftSize = 4096; taps.set(to.context, a); }
+      connect.call(this, taps.get(to.context));
+    }
+    return connect.call(this, to, ...rest);
+  };
+};
+const peak = (page) => page.evaluate(() => {
+  let top = 0;
+  for (const [context, tap] of window.__taps) {
+    if (context.state !== 'running') continue;
+    const wave = new Float32Array(tap.fftSize); tap.getFloatTimeDomainData(wave);
+    for (const v of wave) top = Math.max(top, Math.abs(v));
+  }
+  return top;
+});
+const sounds = (page) => expect.poll(() => peak(page), { message: 'the output should carry a signal', timeout: 15_000 }).toBeGreaterThan(0.01);
+const silent = (page) => expect.poll(() => peak(page), { message: 'the output should be silent' }).toBeLessThan(0.001);
+// The strongest frequency in the output, in hertz.
+const note = (page) => page.evaluate(() => {
+  for (const [context, tap] of window.__taps) {
+    if (context.state !== 'running') continue;
+    const bins = new Float32Array(tap.frequencyBinCount); tap.getFloatFrequencyData(bins);
+    const top = bins.indexOf(Math.max(...bins));
+    if (bins[top] > -60) return top * context.sampleRate / tap.fftSize;
+  }
+  return 0;
+});
+const plays = (page, path) => expect.poll(async () => Math.abs(await note(page) - hertz(pitchOf(path))), { message: `the note of ${path} should sound`, timeout: 15_000 }).toBeLessThan(18);
+async function open(page, url = '/') {
+  await page.goto(url);
+  await expect(page.locator('.play-depth')).toBeAttached();
+  // A shut case draws no meters, so the panel has to be open.
+  const handle = page.locator('.handle-toggle');
+  if (await handle.getAttribute('aria-expanded') !== 'true') await handle.click();
+  await expect(handle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.play-depth')).toBeVisible();
+}
+const browse = (page) => page.getByLabel('Eject and open tune browser').click();
+
+for (const enhanced of [false, true]) test(`a shared tune plays, pauses and stops, ${enhanced ? 'enhanced' : 'lite'} engine`, async ({ page }) => {
+  await page.addInitScript(on => localStorage.setItem('chipblaster-enhanced', on ? 'on' : 'off'), enhanced);
+  await open(page, link(COMMANDO));
+  await expect(playKey(page)).toBeEnabled();
+  await playKey(page).click();
+  await expect(playKey(page)).toHaveClass(/depth-play/);
+  await plays(page, COMMANDO);
+  await playKey(page).click();
+  await expect(playKey(page)).toHaveClass(/depth-pause/);
+  await silent(page);
+  await playKey(page).click();
+  await sounds(page);
+  await page.getByLabel('Stop immediately').click();
+  await expect(playKey(page)).toHaveClass(/depth-stop/);
+  await silent(page);
+});
+
+test('the next song key plays the next tune of the catalog, time after time', async ({ page }) => {
+  await open(page, link(COMMANDO));
+  await playKey(page).click();
+  await plays(page, COMMANDO);
+  for (let i = 1; i <= 3; i++) {
+    await songKey(page, 'Next').click();
+    await expect(playKey(page), 'the new tune waits for the play key').toHaveClass(/depth-stop/);
+    await playKey(page).click();
+    await plays(page, CATALOG[CATALOG.indexOf(COMMANDO) + i]);
+  }
+});
+
+test('search finds a tune, the star saves it, and it is still saved after a reload', async ({ page }) => {
+  await open(page);
+  await browse(page);
+  await page.locator('#sid-catalog input').first().fill('hubbard commando');
+  const row = page.locator('.hvsc-list .hvsc-row', { hasText: 'Commando' }).first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  await page.getByLabel('Save the selected tune').click();
+  await expect(row.getByLabel('Saved')).toBeVisible();
+  await page.reload();
+  await open(page);
+  await browse(page);
+  await page.getByLabel('Show saved tunes only').click();
+  await expect(page.locator('.hvsc-list .hvsc-row')).toHaveCount(1);
+  await expect(page.locator('.hvsc-list .hvsc-row')).toContainText('Commando');
+});
+
+test('the song keys walk the playlist and rest at its ends', async ({ page }) => {
+  await open(page);
+  await browse(page);
+  await page.locator('#sid-catalog input').first().fill('hubbard');
+  const rows = page.locator('.hvsc-list .hvsc-row');
+  for (const i of [0, 1]) {
+    await rows.nth(i).click();
+    await page.getByLabel('Add the selected tune to the queue').click();
+  }
+  await page.getByRole('switch', { name: 'Playlist mode' }).click();
+  const list = page.locator('.playlist-rows');
+  await expect(list.locator('.dir-row')).toHaveCount(2);
+  await list.locator('.dir-row').first().dblclick();
+  await expect(list.locator('li.current')).toHaveCount(1);
+  await expect(list.locator('li.upcoming')).toHaveCount(1);
+  await expect(songKey(page, 'Previous')).toBeDisabled();
+  await page.locator('.catalog-mobile-close').click(); // the song keys are on the other side of the panel
+  await songKey(page, 'Next').click();
+  await expect(songKey(page, 'Next')).toBeDisabled();
+  await expect(list.locator('li.played')).toHaveCount(1);
+  await expect(list.locator('li.upcoming')).toHaveCount(0);
+  await expect(songKey(page, 'Previous')).toBeEnabled();
+});
+
+test('the speaker doors change the speakers; a press on a speaker does not', async ({ page }) => {
+  await open(page);
+  const plate = page.locator('.base-plate'), isMono = async () => /plate-mono/.test(await plate.getAttribute('class'));
+  const before = await isMono();
+  await page.locator('.speaker-door.left').click({ position: { x: 20, y: 40 } });
+  await expect.poll(isMono).toBe(!before);
+  await page.locator('.speaker-door.right').click({ position: { x: 20, y: 40 } });
+  await expect.poll(isMono).toBe(before);
+  const openRecess = page.locator(before ? '.speaker-recess.middle' : '.speaker-recess.left');
+  await openRecess.scrollIntoViewIfNeeded();
+  // The doors are still sliding; wait until neither covers the speaker.
+  const middleOf = async () => { const b = await openRecess.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  await expect.poll(async () => page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.speaker-recess'), await middleOf())).toBe(true);
+  await page.mouse.click(...await middleOf());
+  await page.waitForTimeout(500);
+  expect(await isMono()).toBe(before);
+});
+
+test('the control hatch opens and closes', async ({ page }) => {
+  await open(page);
+  const lid = page.locator('.setup-lid'), was = await lid.getAttribute('aria-expanded');
+  const press = async () => page.locator(await lid.getAttribute('aria-expanded') === 'true' ? '.setup-tab' : '.setup-lid').click();
+  await press();
+  await expect(lid).toHaveAttribute('aria-expanded', was === 'true' ? 'false' : 'true');
+  await page.waitForTimeout(900);
+  await press();
+  await expect(lid).toHaveAttribute('aria-expanded', was);
+});
+
+// Notes each stroke of the second needle (the blue-green one) as the meter draws it: how strong it is and where its tip lands.
+const watchNeedle = () => {
+  const { lineTo, stroke } = CanvasRenderingContext2D.prototype;
+  CanvasRenderingContext2D.prototype.lineTo = function (x, y) { this.tip = x / this.canvas.width; return lineTo.call(this, x, y); };
+  CanvasRenderingContext2D.prototype.stroke = function (...path) {
+    if (this.canvas.matches('.vu') && this.strokeStyle === '#6ee3e7') this.canvas.second = { strength: this.globalAlpha, tip: this.tip };
+    return stroke.apply(this, path);
+  };
+};
+const secondNeedles = (page) => page.evaluate(() => [...document.querySelectorAll('canvas.vu')].map(c => c.second ?? null));
+
+test.describe('second needle', () => {
+  for (const chips of [1, 2]) test.describe(`${chips} chip`, () => {
+    test.use({ chips });
+    test(chips === 1 ? 'is drawn dim and stays at rest on a one-chip tune' : 'brightens and rises on a two-chip tune', async ({ page }) => {
+      await page.addInitScript(watchNeedle);
+      await open(page, link(COMMANDO));
+      await expect(playKey(page)).toBeEnabled();
+      await page.waitForTimeout(1500);
+      const rest = await secondNeedles(page);
+      expect(rest.length).toBe(4);
+      expect(rest[3], 'the output meter has one needle').toBeNull();
+      for (const needle of rest.slice(0, 3)) expect(needle.strength, 'every voice meter has the second needle, dim').toBeCloseTo(.3, 1);
+      await playKey(page).click();
+      await sounds(page);
+      const now = async () => (await secondNeedles(page))[0];
+      if (chips === 2) {
+        await expect.poll(async () => (await now()).strength, { message: 'lit' }).toBeGreaterThan(.95);
+        await expect.poll(async () => (await now()).tip - rest[0].tip, { message: 'risen' }).toBeGreaterThan(.08);
+      } else {
+        await page.waitForTimeout(1500);
+        expect((await now()).strength).toBeCloseTo(.3, 1);
+        // The lamp is on, so the needle leaves its stop pin for the zero just above it, and no further.
+        expect((await now()).tip - rest[0].tip).toBeLessThan(.06);
+      }
+    });
+  });
+});

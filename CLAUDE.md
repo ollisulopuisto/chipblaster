@@ -10,3 +10,10 @@
 - Type has fixed roles. Labels printed on the case are hi-fi condensed sans (the prototype finish) or Silkscreen (the C64 finish). Anything that changes while the device runs, such as time, counts and the path, is a segment display. Data the user reads or types (tune names, composers, search text) stays readable: names wrap, they are not cut. Accents fold to plain letters in pixel and segment fonts. The exception is the TAPE COUNTER of the C64 finish: four wheels reading MMSS at the right end of the seek bar, with digits in Silkscreen printed on the wheels, as on a Datassette. It has no reset. The C64 finish therefore has no time in the segment display; the prototype finish keeps it there and has no counter.
 - Keys that act on a selection sit in one key bar above the list, in the same four places in the search and playlist windows: play, add or remove, one long key, save. The long key is the space bar. Selection is shown in reverse video.
 - Controls that exist on the panel never disappear. When one does not apply (SID 2 on a one-chip tune), it rests in its off position and springs back when pressed; it is not greyed out.
+
+## Tests
+
+- `npm test` calls the pure logic in `src/logic.ts` and `src/sid-loop.ts`. `npm run test:browser` builds the site and uses it in Chromium: sound, search, playlist, doors, hatch, needles. Both run on every pull request, and a failure in either stops publishing.
+- A test runs the code the app runs. It never matches source text and never holds a copy of the logic it checks. New decisions that need no browser go in `src/logic.ts`; what only shows in use gets a browser test.
+- Before a new test is trusted, break the code on purpose and see it fail.
+- A failing test is mended by finding the cause. It is not skipped, retried or loosened.

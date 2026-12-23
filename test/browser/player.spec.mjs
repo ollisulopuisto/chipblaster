@@ -152,8 +152,10 @@ test('the speaker doors change the speakers; a press on a speaker does not', asy
   await expect.poll(isMono).toBe(before);
   const openRecess = page.locator(before ? '.speaker-recess.middle' : '.speaker-recess.left');
   await openRecess.scrollIntoViewIfNeeded();
-  const box = await openRecess.boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // The doors are still sliding; wait until neither covers the speaker.
+  const middleOf = async () => { const b = await openRecess.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  await expect.poll(async () => page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.speaker-recess'), await middleOf())).toBe(true);
+  await page.mouse.click(...await middleOf());
   await page.waitForTimeout(500);
   expect(await isMono()).toBe(before);
 });

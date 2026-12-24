@@ -160,6 +160,33 @@ test('the speaker doors change the speakers; a press on a speaker does not', asy
   expect(await isMono()).toBe(before);
 });
 
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('the speaker doors slide by a tap and by a finger', async ({ page }) => {
+    await open(page);
+    const track = page.locator('.speaker-track'), left = page.locator('.speaker-door.left'), plate = page.locator('.base-plate');
+    await track.scrollIntoViewIfNeeded();
+    // Apart, the doors show the middle speaker; together they hide it.
+    const seen = () => page.evaluate(() => { const r = document.querySelector('.speaker-recess.middle').getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.speaker-recess.middle'); });
+    if (await seen()) { await left.tap({ position: { x: 20, y: 30 } }); }
+    await expect.poll(seen).toBe(false);
+    await expect(track).toHaveAttribute('data-rest', 'on');
+    await left.tap({ position: { x: 20, y: 30 } });
+    await expect.poll(seen).toBe(true);
+    await expect(plate).toHaveClass(/plate-mono/);
+    await expect(track).toHaveAttribute('data-rest', 'off');
+    const box = await left.boundingBox(), finger = await page.context().newCDPSession(page);
+    const touch = (type, x) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: box.y + 30 }] });
+    const from = box.x + box.width / 2;
+    await touch('touchStart', from);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', from + box.width * i / 9);
+    await touch('touchEnd');
+    await expect(track).toHaveAttribute('data-rest', 'on');
+    await expect(plate).not.toHaveClass(/plate-mono/);
+    expect(await seen()).toBe(false);
+  });
+});
+
 test('the control hatch opens and closes', async ({ page }) => {
   await open(page);
   const lid = page.locator('.setup-lid'), was = await lid.getAttribute('aria-expanded');

@@ -1,5 +1,4 @@
 // The text of the owner's manual, one paragraph to a line. The folding paper around it is in App.tsx and manual-fold.ts.
-import React from 'react';
 import { FN } from './features';
 
 export function Manual({ onFold }: { onFold: () => void }) {

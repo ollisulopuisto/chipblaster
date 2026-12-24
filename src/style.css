@@ -2870,3 +2870,5 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .notes-sheet .notes-source a{color:inherit;text-underline-offset:2px}
 /* A file held over the page: the case shows that it takes it. */
 .c64-shell.file-over{outline:3px dashed #e8c378;outline-offset:6px}
+/* The amber of the lamps and of the ring round a playing meter. */
+.c64-shell{--source-glow:#e5ab59}

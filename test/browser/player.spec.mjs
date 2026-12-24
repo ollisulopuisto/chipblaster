@@ -257,3 +257,61 @@ test.describe('second needle', () => {
     });
   });
 });
+
+const STIL = ['# SID Tune Information List', '', '/MUSICIANS/H/Hubbard_Rob/Commando.sid', 'COMMENT: Written by J\xfcrgen in', '         one night.', '(#1)', '  TITLE: The Test March', '(#2)', '  TITLE: Another March', ''].join('\r\n');
+const serveStil = async (page, answer) => {
+  const calls = [];
+  await page.route('https://hvsc.c64.org/**', r => { calls.push(r.request().url()); return answer(r, calls.length); });
+  return calls;
+};
+const stilAnswer = { body: Buffer.from(STIL, 'latin1'), contentType: 'text/plain;charset=ISO-8859-1', headers: { 'access-control-allow-origin': '*' } };
+const notesSlip = (page) => page.getByRole('dialog', { name: 'Liner notes' });
+
+test('the liner notes tell of the playing tune, are fetched only when opened, and are kept for the next visit', async ({ page }) => {
+  const calls = await serveStil(page, r => r.fulfill(stilAnswer));
+  await open(page, link(COMMANDO));
+  await expect(playKey(page)).toBeEnabled();
+  expect(calls).toHaveLength(0);
+  await page.keyboard.press('n');
+  const slip = notesSlip(page);
+  await expect(slip).toContainText('Written by Jürgen in one night.');
+  await expect(slip).toContainText('PAL, 6581');
+  await expect(slip.locator('[aria-current]')).toContainText('The Test March');
+  await expect(slip.locator('[aria-current]')).not.toContainText('Another March');
+  await page.keyboard.press('Escape');
+  await expect(slip).toHaveCount(0);
+  await page.reload();
+  await expect(playKey(page)).toBeEnabled();
+  await page.keyboard.press('n');
+  await expect(slip).toContainText('The Test March');
+  expect(calls).toHaveLength(1);
+});
+
+test('when the notes cannot be fetched the slip says so, and opening it again retries', async ({ page }) => {
+  await serveStil(page, (r, n) => n === 1 ? r.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' } }) : r.fulfill(stilAnswer));
+  await open(page, link(COMMANDO));
+  await expect(playKey(page)).toBeEnabled();
+  await page.keyboard.press('n');
+  await expect(notesSlip(page)).toContainText('could not be fetched');
+  await page.keyboard.press('n');
+  await expect(notesSlip(page)).toHaveCount(0);
+  await page.keyboard.press('n');
+  await expect(notesSlip(page)).toContainText('The Test March');
+});
+
+test('a SID file dropped on the page plays, and does not pass for the catalog tune before it', async ({ page }) => {
+  await open(page, link(COMMANDO));
+  await playKey(page).click();
+  await plays(page, COMMANDO);
+  const pitch = 0x3800;
+  await page.evaluate(bytes => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(bytes)], 'Mine.sid'));
+    for (const type of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
+  }, [...tone({ name: 'MY OWN TUNE', pitch })]);
+  await expect.poll(async () => Math.abs(await note(page) - hertz(pitch)), { timeout: 15_000 }).toBeLessThan(18);
+  await expect(playKey(page)).toHaveClass(/depth-play/);
+  await page.keyboard.press('n');
+  await expect(notesSlip(page)).toContainText('MY OWN TUNE');
+  await expect(notesSlip(page)).toContainText('not from the HVSC catalog');
+});

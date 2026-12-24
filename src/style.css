@@ -2020,7 +2020,7 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 
 /* Stereo enhance: three speakers are fixed on a dark baffle, sunk into the wood like a cassette bay. Two doors run inside the bay, so no rails
    show. Off, they cover the outer pair; on, they meet in the middle and complete the badge that crosses both. src/panels.tsx moves them.
-   C64 finish: ribbed breadbin plastic with a metal badge. Prototype finish: brushed metal with engraved lettering. Phones have a wide oval between two upright ones and keep the nameplate below. */
+   C64 finish: ribbed breadbin plastic with a metal badge. Prototype finish: brushed metal with engraved lettering. Phones keep the nameplate below, because the doors are too narrow for it. */
 .c64-shell .player-body>.base-plate.plate-slide{--d:clamp(72px,17vw,132px);--door:calc(var(--d) + 16px);--high:var(--door);--step:calc(var(--d) * 1.5 + 24px);grid-template-columns:1fr;grid-template-rows:auto auto;justify-items:center;row-gap:8px}
 .c64-shell .plate-slide .base-center{display:contents}
 .c64-shell .plate-slide .base-nameplate{display:none}
@@ -2053,13 +2053,13 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell.jp .speaker-door .door-badge{border:0;background:none;box-shadow:none}
 .c64-shell.jp .door-badge::before{content:none}
 .c64-shell.jp .door-print{top:50%;text-shadow:0 1px #fff9}
-/* Phones: the track is four doors wide. The gap between the open doors holds the wide oval, and each door covers one upright oval. */
+/* Phones: the same three round drivers, in a low row. */
 @media(max-width:560px){
-.c64-shell .player-body>.base-plate.plate-slide{--door:clamp(48px,calc(25vw - 25px),112px);--step:calc(var(--door) * 1.5);--high:calc(var(--door) * 1.8);row-gap:16px}
+.c64-shell .player-body>.base-plate.plate-slide{--door:clamp(48px,calc(25vw - 25px),112px);--step:calc(var(--door) * 1.5);--high:var(--door);--d:calc(var(--door) - 10px);row-gap:16px}
 .c64-shell .plate-slide .base-center{display:flex;grid-column:1;grid-row:2}
 .c64-shell .plate-slide .base-nameplate{display:flex}
-.c64-shell .base-plate.plate-slide .speaker-recess{width:calc(var(--door) - 12px)!important;height:calc(var(--high) - 14px)!important;border-radius:50%}
-.c64-shell .base-plate.plate-slide .speaker-recess.middle{width:calc(var(--door) * 2 - 14px)!important}
+.c64-shell .base-plate.plate-slide .speaker-recess{width:var(--d)!important;height:var(--d)!important}
+.c64-shell .plate-slide .speaker-bay{min-height:0;padding:0}
 .c64-shell .door-badge{display:none}
 }
 @media(min-width:561px) and (max-width:700px){.c64-shell .door-badge{width:calc(100% - 28px);height:34px}.c64-shell .door-print b{font-size:12px;letter-spacing:.22em;margin:0 .03em 0 .22em}.c64-shell .door-print span{font-size:6px;letter-spacing:.14em;margin:0 .2em 0 .3em}}

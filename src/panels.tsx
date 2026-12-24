@@ -157,13 +157,14 @@ export function ControlLid({ open, onChange, onLatch, tip }: { open: boolean; on
   const turn = Math.PI / 2;
   // Which sides of the flap the eye can see. Worked out here because Safari draws backface-visibility and clip-path wrongly on this box.
   // Must match .lid-well in style.css: the eye is 2000 px away and `eye` px above the top of the well.
+  // A side that shows takes its visibility from the case, so that it goes away with the panel when the tune browser is open.
   const sides = (p: number) => {
     const [inside, front, edge] = Array.from(flap.current!.children) as HTMLElement[];
     const eye = window.innerWidth <= 700 ? 80 : 350, h = root.current!.offsetHeight;
     const facing = 2000 * Math.cos(p * turn) - (eye + h) * Math.sin(p * turn);
-    front.style.visibility = facing > 0 ? 'visible' : 'hidden';
-    inside.style.visibility = facing < -edge.offsetHeight ? 'visible' : 'hidden';
-    edge.style.visibility = p > 0.015 ? 'visible' : 'hidden';
+    front.style.visibility = facing > 0 ? '' : 'hidden';
+    inside.style.visibility = facing < -edge.offsetHeight ? '' : 'hidden';
+    edge.style.visibility = p > 0.015 ? '' : 'hidden';
   };
   usePanel(root, open, onChange, {
     draw: p => { const f = flap.current!; f.style.transform = `rotateX(${-90 * p}deg)`; f.style.setProperty('--fall', Math.sin(p * turn).toFixed(3)); sides(p); },

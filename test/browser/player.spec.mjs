@@ -160,6 +160,27 @@ test('the speaker doors change the speakers; a press on a speaker does not', asy
   expect(await isMono()).toBe(before);
 });
 
+test('nothing of the panel shows through the open tune browser', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1050 });
+  await open(page);
+  // The lid is a part that sets its own visibility, so check it both shut and open.
+  const showing = () => page.evaluate(() => [...document.querySelectorAll('.flip-front>.console, .flip-front>.console *, .base-plate, .base-plate *')]
+    .filter(e => getComputedStyle(e).visibility === 'visible' && e.getBoundingClientRect().width).map(e => e.getAttribute('class') || e.tagName));
+  for (let i = 0; i < 2; i++) {
+    expect((await showing()).length, 'the panel shows while the browser is shut').toBeGreaterThan(0);
+    await browse(page);
+    await expect.poll(showing).toEqual([]);
+    await page.locator('.catalog-mobile-close').click();
+    await expect.poll(async () => (await showing()).length).toBeGreaterThan(0);
+    if (i === 0) {
+      const lid = page.locator('.setup-lid'), was = await lid.getAttribute('aria-expanded');
+      await page.locator(was === 'true' ? '.setup-tab' : '.setup-lid').click();
+      await expect(lid).not.toHaveAttribute('aria-expanded', was);
+      await page.waitForTimeout(900);
+    }
+  }
+});
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test('the speaker doors slide by a tap and by a finger', async ({ page }) => {

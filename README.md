@@ -55,9 +55,11 @@ The thumbwheel cycles 30 effects built after the demoscene's best-rated C64 prod
 - The classics: raster bars, sprite multiplexing, char plasma, rotozoomer, tunnel, open borders, DYCP, FLD, FLI and linecrunch.
 - Cycle visualizer presets with the thumbwheel; fold the case to hide the visualizer while music keeps playing.
 - Share a link to the current tune, and save favorites in this browser.
+- LINER NOTES (the NOTES key in the control hatch, or `N`) opens a paper slip about the tune: release, clock and chip from the file's header, and the covers, artists and composers' stories from the HVSC's SID Tune Information List (STIL). The list (about 1 MB compressed) is fetched from hvsc.c64.org when the notes are first opened and kept in the browser for 60 days; it is not bundled. The notes on the playing sub-tune are marked.
+- Drop a `.sid` file anywhere on the page to play it. It is not uploaded.
 - An in-app manual (MANUAL key on the base plate) lists the controls and shortcuts.
 
-Keyboard: `Space` play/pause, `S` stop, `←`/`→` previous/next song, `+`/`-` volume, `F` favorite, `E` eject (open the browser; the same key closes it), `[` `]` previous/next subtune, `1` saved tunes, `2`–`4` catalog browser. Shortcuts pause while typing.
+Keyboard: `Space` play/pause, `S` stop, `←`/`→` previous/next song, `+`/`-` volume, `F` favorite, `E` eject (open the browser; the same key closes it), `N` liner notes, `[` `]` previous/next subtune, `1` saved tunes, `2`–`4` catalog browser. Shortcuts pause while typing.
 
 ## Run locally
 
@@ -80,7 +82,7 @@ No server component is needed. The player fetches individual SID files from the 
 
 ## Limitations
 
-- SID only. There is no local file picker, drag-and-drop or audio export.
+- SID only. There is no file picker or audio export; a local file has to be dropped on the page, which phones cannot do.
 - The emulator is lightweight: RSID tunes need full C64 emulation, and some digi effects or unusual players may sound different.
 - The catalog is a snapshot, not a live index; the mirror can lag or be unavailable.
 
@@ -91,6 +93,8 @@ CHIPBLASTER is free software: you can redistribute it and modify it under the te
 The UI code in `src/App.tsx` and `src/style.css` was written for this project. Bundled third-party code: Hermit's jsSID emulator (`src/vendor/hermit-jsSID.js`, permissive use with credit: https://github.com/og2t/jsSID/blob/master/README.txt), and 16-segment glyphs based on David Madison's MIT-licensed [LED-Segment-ASCII](https://github.com/dmadison/LED-Segment-ASCII) (`src/vendor/LED-SEGMENT-ASCII-LICENSE.txt`). Third-party parts keep their own licenses, listed in `THIRD-PARTY-NOTICES.md`. The HVSC tunes and metadata are not covered by this license.
 
 Credits, as listed in the in-app manual: libsidplayfp (Simon White's sidplay2, Antti Lankila, Leandro Nini and contributors; GPL-2.0-or-later) with SIDLite (Leandro Nini) and reSIDfp (Dag Lem, Antti Lankila, Ken Händel and Leandro Nini, after Dag Lem's reSID), built for the web by [libsidplayfp-wasm](https://github.com/chrisgleissner/libsidplayfp-wasm) (Chris Gleissner); jsSID by Hermit (Mihaly Horvath); the Silkscreen pixel font (SIL OFL, `src/fonts/OFL.txt`); the HVSC catalog served from the Modland mirror; the demoscene productions listed under the visualizer effects, found through CSDb; and the VIC-II palette as measured by Pepto. Disk drive sounds: recordings from the 1541 Ultimate firmware (`roms/sounds.bin`, Gideon Zweijtzer; GPL-3.0), in `src/drive-samples.ts`; the mixing and the head model follow VICE's drive sound code (Kajtar Zsolt), which was studied, not copied.
+
+Ideas taken from other players, without their code: showing the STIL beside the player, from [DeepSID](https://github.com/Chordian/deepsid) (Jens-Christian Huus) and [chip-player-js](https://github.com/mmontag/chip-player-js) (Matt Montag); dropping a file on the player, from [ngSid](https://github.com/DarkVamp76/ngsid) (DarkVamp76). The STIL is compiled by the HVSC team.
 
 HVSC tunes are copyrighted and are not included; see https://hvsc.c64.org/download/C64Music/DOCUMENTS/HVSC.txt. This is an independent fan project, not affiliated with HVSC or the library authors.
 
@@ -117,4 +121,4 @@ The engine renders in a Web Worker (`src/fp-worker.ts`) and streams PCM to a sma
 
 ## Control hatch and video standard
 
-MANUAL, CLICK, ENHANCED and LAST.FM sit under a CONTROL hatch below the speaker. The lid is a flap hinged along its bottom edge: a press lets it fall open against a damper, and a press on its front edge shuts it. It can also be moved by finger, as can the speaker doors (`src/panels.tsx`). The hatch state is remembered. The status window in the title display shows PAL or NTSC from the tune's header (when the header does not say, neither lights and PAL is used) and, on the row below, the SID engine in use: JS, LITE or RESID. The sub-tune counter is hidden when a tune has only one. The display itself is not interactive: sub-tunes are stepped with the SUBTUNE keys in the transport heading (or `[` and `]`).
+MANUAL, NOTES, CLICK, ENHANCED, LEVEL MATCH and LAST.FM sit under a CONTROL hatch below the speaker. The lid is a flap hinged along its bottom edge: a press lets it fall open against a damper, and a press on its front edge shuts it. It can also be moved by finger, as can the speaker doors (`src/panels.tsx`). The hatch state is remembered. The status window in the title display shows PAL or NTSC from the tune's header (when the header does not say, neither lights and PAL is used) and, on the row below, the SID engine in use: JS, LITE or RESID. The sub-tune counter is hidden when a tune has only one. The display itself is not interactive: sub-tunes are stepped with the SUBTUNE keys in the transport heading (or `[` and `]`).

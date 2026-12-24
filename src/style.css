@@ -2849,3 +2849,23 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 }
 /* A door is one picture that slides; it is not painted again on the way. */
 .c64-shell .speaker-track:not([data-rest=off]):not([data-rest=on]) .speaker-door{will-change:transform}
+/* LINER NOTES: a paper slip like the manual, narrower and in one column. */
+.manual-overlay .manual-portal.notes-portal{width:min(520px,100%)}
+.notes-sheet{color:#1b1b1b}
+.notes-sheet h2{margin:14px 2px 0;font:800 20px/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#111;overflow-wrap:anywhere}
+.notes-sheet p{margin:6px 2px 0;font:13px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#1b1b1b;overflow-wrap:anywhere}
+.notes-sheet .notes-author{margin-top:2px;font-size:14px}
+.notes-sheet dl{margin:12px 2px;padding:8px 0;border-block:1px solid #c3c0b4;display:grid;gap:4px}
+.notes-sheet dl div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;font:12px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif}
+.notes-sheet dt{font-weight:700;color:#55534a}
+.notes-sheet dd{margin:0;overflow-wrap:anywhere}
+.notes-sheet .notes-body section{padding:8px 0 10px;border-bottom:1px solid #c3c0b4}
+.notes-sheet .notes-body b{display:inline-block;margin-left:2px;padding:2px 5px;font:800 10.5px/1.3 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.06em;color:#111}
+.notes-sheet .notes-body section[aria-current] b{background:#111;color:#f4f2ea}
+.notes-sheet .notes-body p span{color:#55534a}
+.notes-sheet .note-title{font-weight:700}
+.notes-sheet .note-title span{font-weight:400}
+.notes-sheet .notes-source{font-size:11px;color:#55534a}
+.notes-sheet .notes-source a{color:inherit;text-underline-offset:2px}
+/* A file held over the page: the case shows that it takes it. */
+.c64-shell.file-over{outline:3px dashed #e8c378;outline-offset:6px}

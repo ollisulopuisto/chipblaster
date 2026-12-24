@@ -315,3 +315,25 @@ test('a SID file dropped on the page plays, and does not pass for the catalog tu
   await expect(notesSlip(page)).toContainText('MY OWN TUNE');
   await expect(notesSlip(page)).toContainText('not from the HVSC catalog');
 });
+
+test.describe('the hidden prompt', () => {
+  const prompt = (page) => page.getByLabel('Scroller message');
+  test('a press on the name on the doors moves the doors and nothing else', async ({ page }) => {
+    await open(page);
+    const plate = page.locator('.base-plate'), track = page.locator('.speaker-track');
+    // The name can be read when the doors meet in the middle.
+    if (/plate-mono/.test(await plate.getAttribute('class'))) await page.getByLabel('Stereo enhance').click();
+    await expect(track).toHaveAttribute('data-rest', 'on');
+    await page.locator('.speaker-door.left .door-badge').click();
+    await expect(track).toHaveAttribute('data-rest', 'off');
+    await expect(prompt(page)).toHaveCount(0);
+  });
+  for (const [size, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]])
+    test(`the loose screw of the case opens it, ${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await open(page);
+      if (size === 'phone') { await page.locator('.base-nameplate').click(); await expect(prompt(page)).toHaveCount(0); }
+      await page.locator('.loose-screw').click();
+      await expect(prompt(page)).toBeFocused();
+    });
+});

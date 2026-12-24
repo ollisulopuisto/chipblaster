@@ -132,7 +132,7 @@ function usePanel(root: React.RefObject<HTMLElement | null>, on: boolean, onChan
 }
 
 /** Doors in front of three fixed speakers. Off, they cover the outer pair; on, they meet and cover the middle one. Linked, as if by a cord. */
-export function SpeakerDoors({ wide, onChange, onLatch, onName, subtitle }: { wide: boolean; onChange: (on: boolean) => void; onLatch: () => void; onName: () => void; subtitle: string }) {
+export function SpeakerDoors({ wide, onChange, onLatch, subtitle }: { wide: boolean; onChange: (on: boolean) => void; onLatch: () => void; subtitle: string }) {
   const root = useRef<HTMLDivElement>(null), left = useRef<HTMLDivElement>(null), right = useRef<HTMLDivElement>(null);
   usePanel(root, wide, onChange, {
     // The travel of a door is exactly its own width.
@@ -147,7 +147,7 @@ export function SpeakerDoors({ wide, onChange, onLatch, onName, subtitle }: { wi
   });
   return <div className="speaker-track" aria-hidden="true" ref={root}>{[left, right].map((ref, i) =>
     <div key={i} ref={ref} data-grip className={'speaker-door ' + (i ? 'right' : 'left')} onClick={() => onChange(!wide)}>
-      <div className="door-badge" onClick={e => { if (!wide) return; e.stopPropagation(); onName(); }}><div className="door-print"><b>{splitLine('CHIPBLASTER')[i]}</b><span>{splitLine(subtitle)[i]}</span></div></div>
+      <div className="door-badge"><div className="door-print"><b>{splitLine('CHIPBLASTER')[i]}</b><span>{splitLine(subtitle)[i]}</span></div></div>
     </div>)}</div>;
 }
 

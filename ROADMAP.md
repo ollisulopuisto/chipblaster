@@ -27,4 +27,4 @@ Suggested start: option 1, single host, timestamped events, `tapeRate` drift cor
 
 Share links use a 48-bit hash of the HVSC path (`?t=<id>`, plus `v`, `f`, `s` only when non-default). Old `?tune=<path>` links still open.
 
-To update the catalog snapshot run `npm run merge-catalog -- new-paths.json`. It writes the new list to `src/hvsc-index.json` and moves vanished paths to `src/hvsc-retired.json`, so old share IDs keep resolving to a name. If a shared tune is retired or fails to load, the browser opens with a search prefilled with its title and a message naming the composer.
+To update the catalog snapshot run `npm run merge-catalog -- new-paths.json`. It writes the new list to `src/hvsc-catalog.txt` (the format is described in `src/catalog-format.ts`), keeps the known song lengths and moves vanished paths to `src/hvsc-retired.json`, so old share IDs keep resolving to a name. If a shared tune is retired or fails to load, the browser opens with a search prefilled with its title and a message naming the composer.

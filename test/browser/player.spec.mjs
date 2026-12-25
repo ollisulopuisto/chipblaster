@@ -1,9 +1,10 @@
 import { test as base, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { decodeCatalog } from '../../src/catalog-format.ts';
 import { hertz, tone } from './tunes.mjs';
 
 const COMMANDO = 'MUSICIANS/H/Hubbard_Rob/Commando.sid';
-const CATALOG = JSON.parse(readFileSync(new URL('../../src/hvsc-index.json', import.meta.url), 'utf8'));
+const CATALOG = decodeCatalog(readFileSync(new URL('../../src/hvsc-catalog.txt', import.meta.url), 'utf8')).paths;
 // Tunes that lie next to each other in the catalog get different notes, so the ear can tell which one plays.
 const pitchOf = (path) => 0x1000 + (CATALOG.indexOf(path) % 8) * 0x400;
 const link = (path) => '/?tune=' + encodeURIComponent(path);

@@ -22,6 +22,7 @@ import {
   scrollTexts,
   selectQueueTrack,
   splitFolder,
+  tuneId,
   tuneName,
   type SleepSetting,
 } from './logic';
@@ -60,7 +61,7 @@ import { MechSound, trackFor, type MechLevel } from './mech-sound';
 import { LastfmClient, Scrobbler, cleanArtist, lastfmConfigured } from './lastfm';
 import { loopEnd, LOOP_FADE_SECONDS, LOOP_SCAN_EXTRA, type Loop } from './sid-loop';
 import type { LoopReply } from './loop-worker';
-import { loadCatalog, type HvscMeta } from './catalog';
+import { loadCatalog, retiredPaths } from './catalog';
 import {
   c64Fragment,
   C64_SCREEN_MODE,
@@ -150,23 +151,15 @@ const HVSC_BASE = 'https://ftp.modland.com/pub/modules/HVSC/';
 /** How many of the coming tunes are fetched into the local cache while one plays. */
 const PREFETCH_AHEAD = 25;
 const FILE_URL = new URL(import.meta.env.BASE_URL, window.location.href).href;
-const tuneId = (path: string) => {
-  let h1 = 0xdeadbeef,
-    h2 = 0x41c6ce57;
-  for (let i = 0; i < path.length; i++) {
-    const c = path.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 2654435761);
-    h2 = Math.imul(h2 ^ c, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (((h2 >>> 0) % 65536) * 4294967296 + (h1 >>> 0)).toString(36);
-};
 // The catalog arrives after the first paint (see catalog.ts); these are filled in when it does.
 let paths: string[] = [];
-let normalizedPaths: string[] = [];
-let retiredPaths: string[] = [];
-let metadata: HvscMeta = { lengths: {}, names: {} };
+let lengthsOf: (path: string) => string[] = () => [];
+const normalizedPaths: string[] = [];
+/** Normalizing 61,000 paths at once would hold up the page, so it is done in short slices. A search before the end normalizes the rest itself. */
+const prepareSearch = () => {
+  for (const p of paths.slice(normalizedPaths.length, normalizedPaths.length + 3000)) normalizedPaths.push(normalize(p));
+  if (normalizedPaths.length < paths.length) setTimeout(prepareSearch);
+};
 let tuneIdMap: Map<string, string> | null = null;
 const tuneFromId = (id: string) => {
   if (!tuneIdMap) tuneIdMap = new Map([...paths, ...retiredPaths].map(p => [tuneId(p), p]));
@@ -2129,9 +2122,8 @@ export function App() {
       .then(c => {
         if (!live) return;
         paths = c.paths;
-        normalizedPaths = c.paths.map(normalize);
-        retiredPaths = c.retired;
-        metadata = c.meta;
+        lengthsOf = c.lengths;
+        setTimeout(prepareSearch);
         tuneIdMap = null;
         setCatalogReady(true);
       })
@@ -2220,8 +2212,8 @@ export function App() {
   }, [manualOpen]);
   useEffect(() => {
     if (!radioRef.current || !radioEnabled || !playing || !radioCurrentRef.current || radioBusyRef.current) return;
-    const lengths = metadata.lengths[radioCurrentRef.current];
-    const raw = lengths?.[subtune] ?? lengths?.[0];
+    const lengths = lengthsOf(radioCurrentRef.current);
+    const raw = lengths[subtune] ?? lengths[0];
     const match = raw?.match(/^(\d+):(\d+)/);
     const seconds = autoEnd(match ? Number(match[1]) * 60 + Number(match[2]) : 180);
     if (position >= Math.max(1, seconds - 0.15)) {
@@ -2241,7 +2233,7 @@ export function App() {
       track = bank.find(t => t.id === activeQueueId);
     if (!track) return;
     let end = defaultQueueSeconds;
-    const match = metadata.lengths[track.path]?.[subtune]?.match(/^(\d+):(\d+)/);
+    const match = lengthsOf(track.path)[subtune]?.match(/^(\d+):(\d+)/);
     if (match) end = Number(match[1]) * 60 + Number(match[2]);
     end = autoEnd(end);
     if (position >= Math.max(1, end - 0.15)) {
@@ -3403,7 +3395,7 @@ export function App() {
   const loopJobRef = useRef(0);
   const loopBusyRef = useRef(false);
   const knownLength = React.useMemo(
-    () => parseLength(sharePath ? metadata.lengths[sharePath]?.[subtune] : undefined),
+    () => parseLength(sharePath ? lengthsOf(sharePath)[subtune] : undefined),
     [sharePath, subtune, catalogReady],
   );
   // Loop detection: a background worker scans the loaded SID for its loop; queue and infinite play then end on a whole loop, with a fade.

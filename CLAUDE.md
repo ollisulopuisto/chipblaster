@@ -13,7 +13,7 @@
 
 ## Tests
 
-- `npm test` calls the pure logic in `src/logic.ts` and `src/sid-loop.ts`. `npm run test:browser` builds the site and uses it in Chromium: sound, search, playlist, doors, hatch, needles. Both run on every pull request, and a failure in either stops publishing.
+- `npm test` calls the pure logic in `src/logic.ts`, `src/sid-loop.ts` and `src/catalog-format.ts`. `npm run test:browser` builds the site and uses it in Chromium: sound, search, playlist, doors, hatch, needles. Both run on every pull request, and a failure in either stops publishing.
 - A test runs the code the app runs. It never matches source text and never holds a copy of the logic it checks. New decisions that need no browser go in `src/logic.ts`; what only shows in use gets a browser test.
 - Before a new test is trusted, break the code on purpose and see it fail.
 - A failing test is mended by finding the cause. It is not skipped, retried or loosened.

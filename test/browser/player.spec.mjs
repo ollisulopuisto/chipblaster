@@ -262,7 +262,9 @@ test.describe('second needle', () => {
       await page.addInitScript(watchNeedle);
       await open(page, link(COMMANDO));
       await expect(playKey(page)).toBeEnabled();
+      // The needles swing once when the power comes on, for longer on a busy machine: rest is when they lie against the stop pin again.
       await page.waitForTimeout(1500);
+      await expect.poll(() => page.locator('canvas.vu').first().evaluate(c => Math.max(c.dataset.level, c.dataset.level2)), { message: 'back at the pin' }).toBeLessThanOrEqual(-.054);
       const rest = await secondNeedles(page);
       expect(rest.length).toBe(4);
       expect(rest[3], 'the output meter has one needle').toBeNull();

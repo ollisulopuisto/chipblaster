@@ -363,6 +363,23 @@ test.describe('the hidden prompt', () => {
     });
 });
 
+// The part of React's record of an element that is new each time the component around it is drawn.
+const drawnProps = () => { const screw = document.querySelector('.loose-screw'); return screw[Object.keys(screw).find(k => k.startsWith('__reactProps'))]; };
+for (const [finish, time] of [['c64', '.datassette-counter .dc-strip b:nth-child(2)'], ['proto', '.title-time .segment-text']])
+  test(`the time and the seek bar move without drawing the whole case again, ${finish} finish`, async ({ page }) => {
+    await page.addInitScript(f => localStorage.setItem('chipblaster.finish', f), finish);
+    await open(page, link(COMMANDO));
+    await playKey(page).click();
+    await sounds(page);
+    await page.waitForTimeout(4000); // level match settles in the first seconds, and that does draw the case
+    const shown = () => page.locator(time).evaluateAll(els => els.map(e => e.getAttribute('aria-label') ?? e.textContent).join(''));
+    const bar = page.getByLabel('Tape position'), was = await shown(), at = Number(await bar.inputValue());
+    await page.evaluate(`window.__before = (${drawnProps})()`);
+    await expect.poll(async () => Number(await bar.inputValue())).toBeGreaterThan(at + 1);
+    expect(await shown()).not.toBe(was);
+    expect(await page.evaluate(`window.__before === (${drawnProps})()`), 'the case was drawn again').toBe(true);
+  });
+
 test('the page asks for no pictures while nothing on it moves', async ({ page }) => {
   await page.addInitScript(() => {
     const ask = window.requestAnimationFrame;
@@ -383,3 +400,31 @@ test('the page asks for no pictures while nothing on it moves', async ({ page })
   await page.locator('.handle-toggle').click();
   await expect.poll(asked, { timeout: 15_000 }).toBeLessThan(3);
 });
+
+for (const [by, quiet] of [['the end of the fade', false], ['the clock', true]])
+  test(`the playlist moves on at the end of a tune, told by ${by}`, async ({ page }) => {
+    // The audio thread reports the end of the fade; with that report held back the clock has to notice.
+    if (quiet) await page.addInitScript(() => {
+      const on = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage');
+      Object.defineProperty(MessagePort.prototype, 'onmessage', { ...on, set(f) { on.set.call(this, f && (e => { if (e.data?.type !== 'fadeEnd') f.call(this, e); })); } });
+    });
+    await open(page);
+    await browse(page);
+    // The second of these lasts six seconds; it goes in front of the first.
+    for (const words of ['hubbard commando', 'el diego hubbard']) {
+      await page.locator('#sid-catalog input').first().fill(words);
+      const row = page.locator('.hvsc-list .hvsc-row');
+      await expect(row).toHaveCount(1);
+      await row.click();
+      await page.getByLabel('Add the selected tune to the queue').click();
+    }
+    await page.getByRole('switch', { name: 'Playlist mode' }).click();
+    const list = page.locator('.playlist-rows');
+    await expect(list.locator('.dir-row')).toHaveCount(2);
+    await list.locator('.dir-row').first().dblclick();
+    await expect(list.locator('li.current')).toHaveCount(1);
+    await expect(list.locator('li.upcoming')).toHaveCount(1);
+    await expect(list.locator('li.upcoming')).toHaveCount(0, { timeout: 20_000 });
+    await expect(list.locator('li.current')).toContainText('Commando');
+    await expect(playKey(page)).toHaveClass(/depth-play/);
+  });

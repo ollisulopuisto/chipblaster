@@ -78,6 +78,9 @@ export function parseLength(entry: string | undefined): number | null {
   return m ? Math.min(600, Math.max(1, Number(m[1]) * 60 + Number(m[2]))) : null;
 }
 
+/** How many seconds the seek bar spans: the tune's own length, or, when it is not known, whole minutes that stay at least half a minute ahead of the tape. */
+export const seekRange = (length: number | null, position: number) => length ?? Math.min(600, Math.max(60, Math.ceil((position + 30) / 60) * 60));
+
 /** What the picture tube scrolls, and the text its patterns grow from. */
 export function scrollTexts(s: { sharePath: string | null; loaded: boolean; playing: boolean; title: string; author: string; customMsg: string }) {
   const songLine = (s.sharePath || s.loaded || s.playing) && s.title && !/^Decoding/i.test(s.title) ? s.title + (s.author ? ' / ' + s.author : '') : 'CHIPBLASTER';

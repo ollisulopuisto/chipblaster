@@ -19,6 +19,7 @@ import {
   parseLength,
   partitionQueue,
   scrollTexts,
+  seekRange,
   selectQueueTrack,
   splitFolder,
   tuneName,
@@ -55,6 +56,7 @@ const SHOW_LOAD = (() => {
   }
 })();
 import { useSleepTimer } from './sleep';
+import { AtTime, OnTime, TapeClock } from './tape-clock';
 import { MechSound, trackFor, type MechLevel } from './mech-sound';
 import { LastfmClient, Scrobbler, cleanArtist, lastfmConfigured } from './lastfm';
 import { loopEnd, LOOP_FADE_SECONDS, LOOP_SCAN_EXTRA, type Loop } from './sid-loop';
@@ -873,7 +875,6 @@ function VUMeter({
   player,
   active,
   side,
-  position,
   label,
   master,
   calibrationTick,
@@ -885,7 +886,6 @@ function VUMeter({
   player: Player | null;
   active: boolean;
   side: number;
-  position: number;
   label: string;
   master: boolean;
   calibrationTick: number;
@@ -895,8 +895,8 @@ function VUMeter({
   onToggle?: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const st = useRef({ player, active, side, position, label, master, sidCount, sidSecondary, on });
-  st.current = { player, active, side, position, label, master, sidCount, sidSecondary, on };
+  const st = useRef({ player, active, side, label, master, sidCount, sidSecondary, on });
+  st.current = { player, active, side, label, master, sidCount, sidSecondary, on };
   const calibrationAt = useRef(performance.now());
   const loop = useRef<PictureLoop | null>(null);
   useEffect(() => {
@@ -1788,6 +1788,7 @@ export function App() {
     };
   }, []);
   const playerRef = useRef<Player | null>(null);
+  const [clock] = useState(() => new TapeClock());
   const [player, setPlayer] = useState<Player | null>(null),
     [unfolded, setUnfolded] = useState(() => {
       const fold = readSharedParams().fold;
@@ -1799,7 +1800,6 @@ export function App() {
     [fileOver, setFileOver] = useState(false),
     [manualClosing, setManualClosing] = useState(false),
     [ejectClosing, setEjectClosing] = useState(false),
-    [position, setPosition] = useState(0),
     [seeking, setSeeking] = useState(false),
     [title, setTitle] = useState('Your SID goes here'),
     [author, setAuthor] = useState('Press EJECT and choose a tune'),
@@ -1985,6 +1985,11 @@ export function App() {
   const queueAdvanceRef = useRef<() => void>(() => {});
   const queueAutoPlayRef = useRef(false);
   const queueBusyRef = useRef(false);
+  const [queueBusy, showQueueBusy] = useState(false);
+  const setQueueBusy = (busy: boolean) => {
+    queueBusyRef.current = busy;
+    showQueueBusy(busy);
+  };
   const queueEndRef = useRef(false);
   const stageRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -2247,16 +2252,19 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [manualOpen]);
-  useEffect(() => {
+  // Whether infinite play or the playlist has reached the end of the tune: asked when the clock moves and when one of the settings below changes.
+  const radioEndRef = useRef(() => {});
+  radioEndRef.current = () => {
     if (!radioRef.current || !radioEnabled || !playing || !radioCurrentRef.current || radioBusyRef.current) return;
     const lengths = metadata.lengths[radioCurrentRef.current];
     const raw = lengths?.[subtune] ?? lengths?.[0];
     const match = raw?.match(/^(\d+):(\d+)/);
     const seconds = autoEnd(match ? Number(match[1]) * 60 + Number(match[2]) : 180);
-    if (position >= Math.max(1, seconds - 0.15)) {
+    if (clock.get() >= Math.max(1, seconds - 0.15)) {
       radioAdvanceRef.current();
     }
-  }, [position, playing, radioEnabled, subtune]);
+  };
+  useEffect(() => radioEndRef.current(), [playing, radioEnabled, subtune]);
   useEffect(
     () => () => {
       if (radioTimerRef.current !== null) window.clearTimeout(radioTimerRef.current);
@@ -2264,7 +2272,8 @@ export function App() {
     },
     [],
   );
-  useEffect(() => {
+  const listEndRef = useRef(() => {});
+  listEndRef.current = () => {
     if (radioEnabled || !playing || !activeQueueId || queueEndRef.current) return;
     const bank = queue,
       track = bank.find(t => t.id === activeQueueId);
@@ -2273,11 +2282,16 @@ export function App() {
     const match = metadata.lengths[track.path]?.[subtune]?.match(/^(\d+):(\d+)/);
     if (match) end = Number(match[1]) * 60 + Number(match[2]);
     end = autoEnd(end);
-    if (position >= Math.max(1, end - 0.15)) {
+    if (clock.get() >= Math.max(1, end - 0.15)) {
       queueEndRef.current = true;
       queueAdvanceRef.current();
     }
-  }, [position, playing, radioEnabled, activeQueueId, queue, defaultQueueSeconds, subtune]);
+  };
+  useEffect(() => listEndRef.current(), [playing, radioEnabled, activeQueueId, queue, defaultQueueSeconds, subtune]);
+  const atTime = useRef(() => {
+    radioEndRef.current();
+    listEndRef.current();
+  }).current;
   useEffect(
     () => () => {
       playerRef.current?.pause();
@@ -2524,7 +2538,7 @@ export function App() {
       if (!scrubActiveRef.current && cueDirectionRef.current !== -1 && !wheelStartRef.current && seekTokenRef.current >= 0) {
         const t = playerRef.current?.getplaytime() || 0;
         positionRef.current = t;
-        setPosition(t);
+        clock.set(t);
       }
     }, 250);
     return () => clearInterval(id);
@@ -2671,7 +2685,7 @@ export function App() {
       seekTokenRef.current++;
       setSeeking(false);
       positionRef.current = 0;
-      setPosition(0);
+      clock.set(0);
       const p = ensurePlayer();
       playerRef.current?.pause();
       setPlaying(false);
@@ -2706,12 +2720,12 @@ export function App() {
               p.playcont();
               setPlaying(true);
               setTransportMode('play');
-              queueBusyRef.current = false;
+              setQueueBusy(false);
               radioBusyRef.current = false;
               setRadioStatus(radioStarting ? 'PLAYING' : 'OFF');
             })
             .catch(() => {
-              queueBusyRef.current = false;
+              setQueueBusy(false);
               radioBusyRef.current = false;
               if (radioStarting) {
                 radioRef.current = false;
@@ -2971,7 +2985,7 @@ export function App() {
     stopRadio();
     const track = queue[index];
     if (!track || queueBusyRef.current) return;
-    queueBusyRef.current = true;
+    setQueueBusy(true);
     queueEndRef.current = false;
     queueAutoPlayRef.current = false;
     activeQueueIdRef.current = track.id;
@@ -2981,16 +2995,16 @@ export function App() {
       const loaded = await openOnline(track.path);
       if (!loaded) {
         queueAutoPlayRef.current = false;
-        queueBusyRef.current = false;
+        setQueueBusy(false);
         activeQueueIdRef.current = null;
         setActiveQueueId(null);
       } else
         window.setTimeout(() => {
-          queueBusyRef.current = false;
+          setQueueBusy(false);
         }, 1000);
     } catch (e) {
       queueAutoPlayRef.current = false;
-      queueBusyRef.current = false;
+      setQueueBusy(false);
       activeQueueIdRef.current = null;
       setActiveQueueId(null);
       setError('Queue could not play: ' + (e instanceof Error ? e.message : String(e)));
@@ -3017,7 +3031,6 @@ export function App() {
     }
     setQueue(current => current.filter((_, i) => i !== index));
   };
-  // This component is drawn again four times a second while a tune plays, so everything that walks the catalog or the playlist is memoized.
   const { scrollText, vizSeed } = React.useMemo(
     () => scrollTexts({ sharePath, loaded: tuneSerial > 0, playing, title, author, customMsg }),
     [sharePath, tuneSerial, playing, title, author, customMsg],
@@ -3337,7 +3350,7 @@ export function App() {
     p.tapeRate = 1;
     p.stop();
     positionRef.current = 0;
-    setPosition(0);
+    clock.set(0);
     setPlaying(false);
     setSeeking(false);
   };
@@ -3441,7 +3454,7 @@ export function App() {
     if (!p || n < 0 || n >= subtunes || n === subtune) return;
     seekTokenRef.current++;
     positionRef.current = 0;
-    setPosition(0);
+    clock.set(0);
     p.start(n);
     setSubtune(n);
     setTransportMode('play');
@@ -3530,13 +3543,12 @@ export function App() {
     const auto = radioEnabled || !!activeQueueId;
     worklet.setFadePlan(auto ? autoEnd(allottedSeconds) : null, LOOP_FADE_SECONDS);
   }, [loopInfo, loopKey, allottedSeconds, radioEnabled, activeQueueId, player]);
-  const wheelRange = knownLength ?? Math.min(600, Math.max(60, Math.ceil((position + 30) / 60) * 60));
   const timeLabel = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
   const seekTo = async (seconds: number, resumeOverride?: boolean, instant = false) => {
     const p = playerRef.current,
       bytes = loadedBytesRef.current;
     if (!p || !bytes) return;
-    const target = Math.max(0, Math.min(600, knownLength ?? Math.max(wheelRange, seconds), seconds));
+    const target = Math.max(0, Math.min(600, knownLength ?? Math.max(seekRange(null, clock.get()), seconds), seconds));
     const token = ++seekTokenRef.current;
     const resume = resumeOverride ?? (seeking ? wasPlayingRef.current : playing);
     wasPlayingRef.current = resume;
@@ -3548,7 +3560,7 @@ export function App() {
         await p.seek(target, t => {
           if (token === seekTokenRef.current) {
             positionRef.current = t;
-            setPosition(t);
+            clock.set(t);
           }
         });
       } else {
@@ -3557,7 +3569,7 @@ export function App() {
           p.start(subtune);
           p.pause();
           positionRef.current = 0;
-          setPosition(0);
+          clock.set(0);
         }
         let remaining = Math.max(0, Math.round((target - p.getplaytime()) * p.audioContext.sampleRate));
         const chunk = 8192;
@@ -3568,14 +3580,14 @@ export function App() {
           remaining -= n;
           if (remaining % (chunk * 8) < chunk) {
             positionRef.current = p.getplaytime();
-            setPosition(positionRef.current);
+            clock.set(positionRef.current);
             await new Promise<void>(r => setTimeout(r, 0));
           }
         }
       }
       if (token !== seekTokenRef.current) return;
       positionRef.current = p.getplaytime();
-      setPosition(positionRef.current);
+      clock.set(positionRef.current);
       if (resume) {
         await p.audioContext.resume();
         if (token !== seekTokenRef.current) return;
@@ -3664,7 +3676,7 @@ export function App() {
     cueTimerRef.current = window.setInterval(() => {
       if (cueDirectionRef.current !== -1) return;
       cuePositionRef.current = Math.max(0, cuePositionRef.current - 0.5);
-      setPosition(cuePositionRef.current);
+      clock.set(cuePositionRef.current);
       if (cuePositionRef.current === 0) endCue();
     }, 250);
   };
@@ -3991,7 +4003,6 @@ export function App() {
                             player={player}
                             active={playing}
                             side={side}
-                            position={position}
                             label={label}
                             master={side === all.length - 1}
                             calibrationTick={calibrationTick}
@@ -4419,70 +4430,78 @@ export function App() {
 
               <div className="jog-deck advanced-panel" aria-label="Player transport and progress fader">
                 <div className="progress-station">
-                  <input
-                    className={'progress-fader ' + (!knownLength ? 'open-ended' : '')}
-                    type="range"
-                    min="0"
-                    max={wheelRange}
-                    step="1"
-                    value={Math.min(wheelRange, position)}
-                    disabled={!player || seeking}
-                    aria-label="Tape position"
-                    title={tip('tape')}
-                    aria-valuetext={timeLabel(position)}
-                    style={{ '--travel': `${knownLength ? Math.min(100, (position / wheelRange) * 100) : 0}%` } as React.CSSProperties}
-                    onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
-                    onChange={e => {
-                      scrubActiveRef.current = true;
-                      setPosition(Number(e.target.value));
-                      if (scrubTimerRef.current !== null) clearTimeout(scrubTimerRef.current);
-                      const target = Number(e.target.value);
-                      scrubTimerRef.current = window.setTimeout(() => {
-                        if (scrubActiveRef.current) {
+                  <AtTime clock={clock}>
+                    {position => (
+                      <input
+                        className={'progress-fader ' + (!knownLength ? 'open-ended' : '')}
+                        type="range"
+                        min="0"
+                        max={seekRange(knownLength, position)}
+                        step="1"
+                        value={Math.min(seekRange(knownLength, position), position)}
+                        disabled={!player || seeking}
+                        aria-label="Tape position"
+                        title={tip('tape')}
+                        aria-valuetext={timeLabel(position)}
+                        style={
+                          {
+                            '--travel': `${knownLength ? Math.min(100, (position / seekRange(knownLength, position)) * 100) : 0}%`,
+                          } as React.CSSProperties
+                        }
+                        onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
+                        onChange={e => {
+                          scrubActiveRef.current = true;
+                          clock.set(Number(e.target.value));
+                          if (scrubTimerRef.current !== null) clearTimeout(scrubTimerRef.current);
+                          const target = Number(e.target.value);
+                          scrubTimerRef.current = window.setTimeout(() => {
+                            if (scrubActiveRef.current) {
+                              scrubActiveRef.current = false;
+                              void seekTo(target, undefined, true);
+                            }
+                          }, 350);
+                        }}
+                        onBlur={e => {
+                          if (scrubActiveRef.current) {
+                            if (scrubTimerRef.current !== null) {
+                              clearTimeout(scrubTimerRef.current);
+                              scrubTimerRef.current = null;
+                            }
+                            scrubActiveRef.current = false;
+                            void seekTo(Number(e.currentTarget.value), undefined, true);
+                          }
+                        }}
+                        onPointerUp={e => {
+                          if (scrubTimerRef.current !== null) {
+                            clearTimeout(scrubTimerRef.current);
+                            scrubTimerRef.current = null;
+                          }
                           scrubActiveRef.current = false;
-                          void seekTo(target, undefined, true);
-                        }
-                      }, 350);
-                    }}
-                    onBlur={e => {
-                      if (scrubActiveRef.current) {
-                        if (scrubTimerRef.current !== null) {
-                          clearTimeout(scrubTimerRef.current);
-                          scrubTimerRef.current = null;
-                        }
-                        scrubActiveRef.current = false;
-                        void seekTo(Number(e.currentTarget.value), undefined, true);
-                      }
-                    }}
-                    onPointerUp={e => {
-                      if (scrubTimerRef.current !== null) {
-                        clearTimeout(scrubTimerRef.current);
-                        scrubTimerRef.current = null;
-                      }
-                      scrubActiveRef.current = false;
-                      void seekTo(Number(e.currentTarget.value), undefined, true);
-                    }}
-                    onPointerCancel={e => {
-                      if (scrubTimerRef.current !== null) {
-                        clearTimeout(scrubTimerRef.current);
-                        scrubTimerRef.current = null;
-                      }
-                      scrubActiveRef.current = false;
-                      void seekTo(Number(e.currentTarget.value), undefined, true);
-                    }}
-                    onKeyUp={e => {
-                      if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
-                        if (scrubTimerRef.current !== null) {
-                          clearTimeout(scrubTimerRef.current);
-                          scrubTimerRef.current = null;
-                        }
-                        scrubActiveRef.current = false;
-                        void seekTo(Number(e.currentTarget.value), undefined, true);
-                      }
-                    }}
-                  />
+                          void seekTo(Number(e.currentTarget.value), undefined, true);
+                        }}
+                        onPointerCancel={e => {
+                          if (scrubTimerRef.current !== null) {
+                            clearTimeout(scrubTimerRef.current);
+                            scrubTimerRef.current = null;
+                          }
+                          scrubActiveRef.current = false;
+                          void seekTo(Number(e.currentTarget.value), undefined, true);
+                        }}
+                        onKeyUp={e => {
+                          if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
+                            if (scrubTimerRef.current !== null) {
+                              clearTimeout(scrubTimerRef.current);
+                              scrubTimerRef.current = null;
+                            }
+                            scrubActiveRef.current = false;
+                            void seekTo(Number(e.currentTarget.value), undefined, true);
+                          }
+                        }}
+                      />
+                    )}
+                  </AtTime>
                   <span className="c64-only">
-                    <TapeCounter seconds={position} title={tip('counter')} />
+                    <AtTime clock={clock}>{position => <TapeCounter seconds={position} title={tip('counter')} />}</AtTime>
                   </span>
                 </div>
               </div>
@@ -4850,7 +4869,7 @@ export function App() {
                       onClick={() => {
                         if (queueSel) void playQueued(queueSelIndex);
                       }}
-                      disabled={queueBusyRef.current}
+                      disabled={queueBusy}
                       aria-label="Play the selected entry"
                       title="Play the selected entry now"
                     >
@@ -4940,7 +4959,7 @@ export function App() {
                                       void playQueued(i);
                                     }
                                   }}
-                                  disabled={queueBusyRef.current}
+                                  disabled={queueBusy}
                                   aria-label={(group === 'played' ? 'Played: ' : '') + track.name}
                                   title={track.name + ' · double-click or double-tap to play'}
                                 >
@@ -4964,7 +4983,11 @@ export function App() {
                                       </span>
                                     )}
                                     {group === 'current' && (
-                                      <small>{timeLabel(position) + ' / ' + timeLabel(knownLength || defaultQueueSeconds)}</small>
+                                      <small>
+                                        <AtTime clock={clock}>
+                                          {position => timeLabel(position) + ' / ' + timeLabel(knownLength || defaultQueueSeconds)}
+                                        </AtTime>
+                                      </small>
                                     )}
                                   </span>
                                 </button>
@@ -5007,69 +5030,74 @@ export function App() {
           </div>
         </div>
 
-        <div
-          className="sid-meta now-playing-strip title-console"
-          aria-label={`Now playing: ${title} by ${author}; ${timeLabel(position)}; subtune ${subtune + 1} of ${subtunes}${sharePath && favoritesSet.has(sharePath) ? '; favorite' : ''}`}
-        >
-          {basicEdit !== null ? (
-            <label className="basic-prompt">
-              <span>10 PRINT &quot;</span>
-              <input
-                autoFocus
-                value={basicEdit}
-                maxLength={256}
-                spellCheck={false}
-                autoCapitalize="characters"
-                aria-label="Scroller message"
-                onChange={e => setBasicEdit(e.target.value.toUpperCase())}
-                onKeyDown={e => {
-                  e.stopPropagation();
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    commitBasic();
-                  } else if (e.key === 'Escape') {
-                    e.preventDefault();
-                    setBasicEdit(null);
-                  }
-                }}
-                onBlur={() => setBasicEdit(null)}
-              />
-            </label>
-          ) : (
-            <div className="title-scroll-window">
-              <SegmentMarquee text={`${title} / ${author}`} />
+        <AtTime clock={clock}>
+          {position => (
+            <div
+              className="sid-meta now-playing-strip title-console"
+              aria-label={`Now playing: ${title} by ${author}; ${timeLabel(position)}; subtune ${subtune + 1} of ${subtunes}${sharePath && favoritesSet.has(sharePath) ? '; favorite' : ''}`}
+            >
+              {basicEdit !== null ? (
+                <label className="basic-prompt">
+                  <span>10 PRINT &quot;</span>
+                  <input
+                    autoFocus
+                    value={basicEdit}
+                    maxLength={256}
+                    spellCheck={false}
+                    autoCapitalize="characters"
+                    aria-label="Scroller message"
+                    onChange={e => setBasicEdit(e.target.value.toUpperCase())}
+                    onKeyDown={e => {
+                      e.stopPropagation();
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        commitBasic();
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setBasicEdit(null);
+                      }
+                    }}
+                    onBlur={() => setBasicEdit(null)}
+                  />
+                </label>
+              ) : (
+                <div className="title-scroll-window">
+                  <SegmentMarquee text={`${title} / ${author}`} />
+                </div>
+              )}
+              <span className="title-fixed-slot title-time">
+                <SegmentText ghost text={timeLabel(position)} />
+              </span>
+              {subtunes > 1 && (
+                <span className="title-fixed-slot title-subtune">
+                  <SegmentText ghost text={`${subtune + 1}/${subtunes}`} />
+                </span>
+              )}
+              <span
+                className="title-clock"
+                title={
+                  tip('clock') +
+                  (tuneClock ? ' · clock ' + tuneClock.toUpperCase() : ' · clock not stated, PAL assumed') +
+                  ' · engine ' +
+                  { js: 'JS', sidlite: 'LITE', residfp: 'RESID' }[sidEngine]
+                }
+                aria-label={
+                  (tuneClock ? (tuneClock === 'pal' ? 'PAL, 50 hertz' : 'NTSC, 60 hertz') : 'Video standard not stated') +
+                  '. Sound engine ' +
+                  { js: 'JS', sidlite: 'LITE', residfp: 'RESID' }[sidEngine]
+                }
+              >
+                <i className="eng-gap" aria-hidden="true" />
+                <i className={tuneClock === 'pal' ? 'on pal' : 'pal'}>PAL</i>
+                <i className={tuneClock === 'ntsc' ? 'on ntsc' : 'ntsc'}>NTSC</i>
+                <i className={sidEngine === 'js' ? 'on eng-js' : 'eng-js'}>JS</i>
+                <i className={sidEngine === 'sidlite' ? 'on lite' : 'lite'}>LITE</i>
+                <i className={sidEngine === 'residfp' ? 'on resid' : 'resid'}>RESID</i>
+              </span>
             </div>
           )}
-          <span className="title-fixed-slot title-time">
-            <SegmentText ghost text={timeLabel(position)} />
-          </span>
-          {subtunes > 1 && (
-            <span className="title-fixed-slot title-subtune">
-              <SegmentText ghost text={`${subtune + 1}/${subtunes}`} />
-            </span>
-          )}
-          <span
-            className="title-clock"
-            title={
-              tip('clock') +
-              (tuneClock ? ' · clock ' + tuneClock.toUpperCase() : ' · clock not stated, PAL assumed') +
-              ' · engine ' +
-              { js: 'JS', sidlite: 'LITE', residfp: 'RESID' }[sidEngine]
-            }
-            aria-label={
-              (tuneClock ? (tuneClock === 'pal' ? 'PAL, 50 hertz' : 'NTSC, 60 hertz') : 'Video standard not stated') +
-              '. Sound engine ' +
-              { js: 'JS', sidlite: 'LITE', residfp: 'RESID' }[sidEngine]
-            }
-          >
-            <i className="eng-gap" aria-hidden="true" />
-            <i className={tuneClock === 'pal' ? 'on pal' : 'pal'}>PAL</i>
-            <i className={tuneClock === 'ntsc' ? 'on ntsc' : 'ntsc'}>NTSC</i>
-            <i className={sidEngine === 'js' ? 'on eng-js' : 'eng-js'}>JS</i>
-            <i className={sidEngine === 'sidlite' ? 'on lite' : 'lite'}>LITE</i>
-            <i className={sidEngine === 'residfp' ? 'on resid' : 'resid'}>RESID</i>
-          </span>
-        </div>
+        </AtTime>
+        <OnTime clock={clock} run={atTime} />
         <div className={'base-plate plate-slide' + (wideOn ? '' : ' plate-mono')}>
           <div className="speaker-recess left" aria-hidden="true">
             <span className="speaker-cone">

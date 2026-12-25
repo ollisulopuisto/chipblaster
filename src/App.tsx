@@ -2473,11 +2473,15 @@ export function App() {
     const bars = new Uint8Array(1024);
     let smooth = [0, 0, 0],
       baseline = [0, 0, 0],
-      last = performance.now();
+      last = performance.now(),
+      nextLook = 0;
     const update = () => {
-      // Behind the open tune browser nobody sees the speakers.
-      const plate = document.querySelector('.base-plate');
-      if (plate && getComputedStyle(plate).visibility === 'hidden') return 100;
+      // Behind the open tune browser nobody sees the speakers. The question costs a style calculation, so it is asked ten times a second.
+      if (performance.now() >= nextLook) {
+        const plate = document.querySelector('.base-plate');
+        if (plate && getComputedStyle(plate).visibility === 'hidden') return 100;
+        nextLook = performance.now() + 100;
+      }
       let levels = [0, 0, 0];
       const p = playerRef.current;
       if (p && ((p as any).context?.state === 'running' || (p as Player).audioContext?.state === 'running')) {
@@ -3458,10 +3462,7 @@ export function App() {
   const loopWorkerRef = useRef<Worker | null>(null);
   const loopJobRef = useRef(0);
   const loopBusyRef = useRef(false);
-  const knownLength = React.useMemo(
-    () => parseLength(sharePath ? lengthsOf(sharePath)[subtune] : undefined),
-    [sharePath, subtune, catalogReady],
-  );
+  const knownLength = React.useMemo(() => parseLength(sharePath ? lengthsOf(sharePath)[subtune] : undefined), [sharePath, subtune, catalogReady]);
   // Loop detection: a background worker scans the loaded SID for its loop; queue and infinite play then end on a whole loop, with a fade.
   const allottedSeconds = knownLength ?? defaultQueueSeconds,
     scanSeconds = Math.min(900, allottedSeconds + LOOP_SCAN_EXTRA);

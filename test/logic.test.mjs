@@ -1,7 +1,7 @@
 // Calls the code the app runs. Expected values are written out by hand, never computed by a copy of the code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { browsePage, catalogSkips, filterTunes, foldAccents, normalize, parseLength, partitionQueue, scrollTexts, selectQueueTrack, sleepGain, sleepMinutes, splitFolder, splitLine } from '../src/logic.ts';
+import { browsePage, catalogSkips, filterTunes, foldAccents, normalize, parseLength, partitionQueue, scrollTexts, selectQueueTrack, sleepGain, sleepMinutes, splitFolder, splitLine, tuneId } from '../src/logic.ts';
 
 const COMMANDO = 'MUSICIANS/H/Hubbard_Rob/Commando.sid';
 const PATHS = [
@@ -122,4 +122,8 @@ test('the sleep timer counts whole minutes, and the last one is 1', () => {
   assert.equal(sleepMinutes(29 * 60_000 + 1), 30);
   assert.equal(sleepMinutes(1), 1);
   assert.equal(sleepMinutes(-1), 0);
+});
+
+test('share links that are out in the world keep their ids', () => {
+  assert.equal(tuneId('MUSICIANS/H/Hubbard_Rob/Commando.sid'), '2gvidz7if1');
 });

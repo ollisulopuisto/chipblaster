@@ -69,6 +69,20 @@ export function partitionQueue<T extends Track>(rows: T[], activeId: string | nu
 /** The name that a tune's path gives it. */
 export const tuneName = (path: string) => path.split('/').pop()!.replace(/\.sid$/i, '').replace(/_/g, ' ') || path;
 
+/** The 48-bit id of a path in a share link. Links are out in the world, so the result must never change. */
+export const tuneId = (path: string) => {
+  let h1 = 0xdeadbeef,
+    h2 = 0x41c6ce57;
+  for (let i = 0; i < path.length; i++) {
+    const c = path.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (((h2 >>> 0) % 65536) * 4294967296 + (h1 >>> 0)).toString(36);
+};
+
 /** Whether the song keys have somewhere to go in the catalog. A tune that is not in it (index -1) has no neighbours. */
 export const catalogSkips = (index: number, total: number) => ({ previous: index > 0, next: index >= 0 && index < total - 1 });
 

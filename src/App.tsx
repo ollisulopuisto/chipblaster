@@ -1919,6 +1919,8 @@ export function App() {
   const [sidEngine, setSidEngineState] = useState<SidEngineChoice>(initialEngine);
   const [enhanced, setEnhanced] = useState<boolean>(initialEnhanced);
   const engineRef = useRef<SidEngineChoice>(sidEngine);
+  // Counts the stops, so that work under way can tell that the music was stopped meanwhile.
+  const stopsRef = useRef(0);
   const failEngineRef = useRef<(reason: string) => void>(() => {});
   const [tuneClock, setTuneClock] = useState<'pal' | 'ntsc' | null>(null);
   const [setupOpen, setSetupOpen] = useState<boolean>(() => {
@@ -2691,7 +2693,8 @@ export function App() {
       name = loadedNameRef.current,
       at = old.getplaytime(),
       sub = subtune,
-      was = playing;
+      was = playing,
+      stops = stopsRef.current;
     old.pause();
     void old.audioContext.close().catch(() => {});
     playerRef.current = null;
@@ -2706,8 +2709,9 @@ export function App() {
       setSubtune(sub);
     }
     if (at > 1 && p.seek) await p.seek(at);
+    if (was) await p.audioContext.resume().catch(() => {});
+    if (stops !== stopsRef.current) return stop();
     if (was) {
-      await p.audioContext.resume().catch(() => {});
       p.tapeRate = 1;
       p.playcont();
       setPlaying(true);
@@ -3267,6 +3271,7 @@ export function App() {
     setError('No playable PSID among the random picks. Try again or select a tune from the list.');
   };
   const stop = () => {
+    stopsRef.current++;
     stopRadio();
     setTransportMode('stop');
     endCue();

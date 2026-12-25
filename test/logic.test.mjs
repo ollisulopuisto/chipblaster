@@ -1,7 +1,7 @@
 // Calls the code the app runs. Expected values are written out by hand, never computed by a copy of the code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { browsePage, catalogSkips, filterTunes, foldAccents, normalize, parseLength, partitionQueue, scrollTexts, selectQueueTrack, splitFolder, splitLine } from '../src/logic.ts';
+import { browsePage, catalogSkips, filterTunes, foldAccents, normalize, parseLength, partitionQueue, scrollTexts, selectQueueTrack, sleepGain, sleepMinutes, splitFolder, splitLine } from '../src/logic.ts';
 
 const COMMANDO = 'MUSICIANS/H/Hubbard_Rob/Commando.sid';
 const PATHS = [
@@ -102,4 +102,24 @@ test('door lettering splits between two letters near the middle, never beside a 
     assert.match(a, /[^ ]$/); assert.match(b, /^[^ ]/);
     assert.ok(Math.abs(a.length - b.length) <= 3, `${a}|${b} is lopsided`);
   }
+});
+
+test('the sleep timer leaves the sound alone until the last minute, then turns it down without a jump', () => {
+  assert.equal(sleepGain(30 * 60_000), 1);
+  assert.equal(sleepGain(60_000), 1);
+  let before = 1;
+  for (let ms = 59_000; ms >= 0; ms -= 1000) {
+    const now = sleepGain(ms);
+    assert.ok(now < before && before - now < 0.04, `${ms} ms: ${before} to ${now}`);
+    before = now;
+  }
+  assert.equal(before, 0);
+  assert.equal(sleepGain(-5000), 0, 'a page that wakes up late is silent, not loud');
+});
+
+test('the sleep timer counts whole minutes, and the last one is 1', () => {
+  assert.equal(sleepMinutes(30 * 60_000), 30);
+  assert.equal(sleepMinutes(29 * 60_000 + 1), 30);
+  assert.equal(sleepMinutes(1), 1);
+  assert.equal(sleepMinutes(-1), 0);
 });

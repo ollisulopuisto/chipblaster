@@ -2872,3 +2872,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell.file-over{outline:3px dashed #e8c378;outline-offset:6px}
 /* The amber of the lamps and of the ring round a playing meter. */
 .c64-shell{--source-glow:#e5ab59}
+/* Six keys fill one row of the hatch, or two rows of three where it is narrower. The seventh, LAST.FM, makes it four and three. */
+.c64-shell .setup-hatch .base-keys{max-width:416px}
+@media(min-width:1040px){.c64-shell .setup-hatch .base-keys{max-width:none}.c64-shell .setup-hatch .base-keys>:is(.manual-key,.click-selector){width:126px;flex-basis:126px}.c64-shell .setup-hatch .base-keys>.level-key{padding:0 4px;gap:6px;white-space:nowrap}.c64-shell .setup-hatch .base-keys:has(.scrobble-key){max-width:540px}}

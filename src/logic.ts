@@ -96,3 +96,9 @@ export function splitLine(text: string): [string, string] {
   }
   return [text.slice(0, best), text.slice(best)];
 }
+
+export type SleepSetting = 'off' | '30' | '60';
+/** Loudness while the sleep timer runs: full until the last minute, then down to nothing. Squared, because the ear hears that as an even fall. */
+export const sleepGain = (msLeft: number) => Math.min(1, Math.max(0, msLeft / 60_000)) ** 2;
+/** Minutes left as the tooltip tells them: 1 stands for the last minute. */
+export const sleepMinutes = (msLeft: number) => Math.max(0, Math.ceil(msLeft / 60_000));

@@ -1,7 +1,7 @@
 // Calls the code the app runs. Expected values are written out by hand, never computed by a copy of the code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { browsePage, catalogSkips, filterTunes, foldAccents, normalize, parseLength, partitionQueue, scrollTexts, seekRange, selectQueueTrack, sleepGain, sleepMinutes, splitFolder, splitLine } from '../src/logic.ts';
+import { browsePage, catalogSkips, filterTunes, foldAccents, normalize, parseLength, partitionQueue, scrollTexts, seekRange, selectQueueTrack, sleepGain, sleepMinutes, splitFolder, splitLine, tuneId } from '../src/logic.ts';
 
 const COMMANDO = 'MUSICIANS/H/Hubbard_Rob/Commando.sid';
 const PATHS = [
@@ -130,4 +130,8 @@ test('the seek bar spans the tune, or whole minutes ahead of the tape when the l
   assert.equal(seekRange(null, 30), 60);
   assert.equal(seekRange(null, 31), 120);
   assert.equal(seekRange(null, 599), 600);
+});
+
+test('share links that are out in the world keep their ids', () => {
+  assert.equal(tuneId('MUSICIANS/H/Hubbard_Rob/Commando.sid'), '2gvidz7if1');
 });

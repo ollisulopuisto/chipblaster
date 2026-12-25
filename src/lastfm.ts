@@ -1,5 +1,7 @@
 // Last.fm scrobbling. The browser talks to Last.fm directly (its API allows cross-origin calls); a small Cloudflare Worker
 // (worker/lastfm-signer) signs each write call so the shared secret never reaches the page.
+import { loginExpected } from './logic.ts';
+
 export type ScrobbleTrack = { artist: string; track: string; album?: string; duration: number | null };
 export type Session = { name: string; key: string };
 type QueueItem = ScrobbleTrack & { timestamp: number };
@@ -7,6 +9,8 @@ type QueueItem = ScrobbleTrack & { timestamp: number };
 const API = 'https://ws.audioscrobbler.com/2.0/';
 const SESSION_KEY = 'chipblaster-lastfm';
 const QUEUE_KEY = 'chipblaster-lastfm-queue';
+/** When this browser last set out to connect. A token that comes without it was sent by someone else. */
+const ASKED_KEY = 'chipblaster-lastfm-asked';
 const MAX_QUEUE = 200;
 
 const env = (import.meta as any).env || {};
@@ -23,7 +27,10 @@ export function cleanArtist(author: string): string {
 const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } };
 const write = (key: string, value: unknown) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); } catch {} };
 
-export class LastfmError extends Error { constructor(public code: number, message: string) { super(message); } }
+export class LastfmError extends Error {
+  code: number;
+  constructor(code: number, message: string) { super(message); this.code = code; }
+}
 
 export class LastfmClient {
   session: Session | null = read<Session | null>(SESSION_KEY, null);
@@ -50,17 +57,21 @@ export class LastfmClient {
 
   /** Sends the user to Last.fm to approve access; Last.fm returns here with ?token=... */
   connect() {
+    write(ASKED_KEY, Date.now());
     const back = location.origin + location.pathname;
     location.href = 'https://www.last.fm/api/auth/?api_key=' + encodeURIComponent(LASTFM_API_KEY) + '&cb=' + encodeURIComponent(back);
   }
 
-  /** Call once on load: if the page was opened by the Last.fm redirect, trade the token for a session. */
+  /** Call once on load: if the page was opened by the Last.fm redirect, trade the token for a session. Only a login begun here counts. */
   async finishConnect(): Promise<boolean> {
     const url = new URL(location.href);
     const token = url.searchParams.get('token');
     if (!token) return false;
     url.searchParams.delete('token');
     history.replaceState(null, '', url.pathname + (url.search || '') + url.hash);
+    const asked = read<unknown>(ASKED_KEY, null);
+    write(ASKED_KEY, null);
+    if (!loginExpected(asked, Date.now())) return false;
     try {
       const data = await this.call('auth.getSession', { token });
       this.session = { name: data.session.name, key: data.session.key };
@@ -144,11 +155,11 @@ export class Scrobbler {
   private done = false;
   private timer: ReturnType<typeof setInterval> | null = null;
 
-  constructor(
-    private send: { nowPlaying(t: ScrobbleTrack): void; scrobble(t: ScrobbleTrack, timestamp: number): void },
-    private clock: () => number = Date.now,
-    private tickMs = 1000
-  ) {}
+  private send: { nowPlaying(t: ScrobbleTrack): void; scrobble(t: ScrobbleTrack, timestamp: number): void };
+  private clock: () => number;
+  private tickMs: number;
+
+  constructor(send: Scrobbler['send'], clock: () => number = Date.now, tickMs = 1000) { this.send = send; this.clock = clock; this.tickMs = tickMs; }
 
   /** The loaded tune, or null when there is nothing to scrobble. */
   setTrack(t: ScrobbleTrack | null) {

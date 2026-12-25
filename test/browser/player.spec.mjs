@@ -244,6 +244,32 @@ test('the sleep timer fades the last minute, stops the music and goes back to of
   await expect.poll(loudest, { message: 'the next tune plays at full loudness' }).toBeGreaterThan(full * 0.8);
 });
 
+test('a dropped file far too large for a SID tune is refused', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const data = new DataTransfer(), bytes = new Uint8Array(1024 * 1024 + 1);
+    bytes.set([0x50, 0x53, 0x49, 0x44]);
+    data.items.add(new File([bytes], 'Huge.sid'));
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByText('too large to be a SID tune')).toBeAttached();
+});
+
+// On `base`, because every refusal is an error in the page, and those fail the other tests.
+base('the page carries a policy that keeps foreign scripts and addresses out', async ({ page }) => {
+  await open(page);
+  expect(await page.evaluate(() => {
+    const script = document.createElement('script');
+    script.textContent = 'window.__foreign = true'; document.head.append(script);
+    return window.__foreign;
+  })).toBeUndefined();
+  const blocked = page.evaluate(() => new Promise(done => {
+    document.addEventListener('securitypolicyviolation', e => { if (e.blockedURI.includes('elsewhere')) done(e.effectiveDirective); });
+    fetch('https://elsewhere.example/').catch(() => {});
+  }));
+  expect(await blocked).toBe('connect-src');
+});
+
 // Notes each stroke of the second needle (the blue-green one) as the meter draws it: how strong it is and where its tip lands.
 const watchNeedle = () => {
   const { lineTo, stroke } = CanvasRenderingContext2D.prototype;

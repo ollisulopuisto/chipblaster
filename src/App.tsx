@@ -15,6 +15,7 @@ import {
   catalogSkips,
   filterTunes,
   foldAccents,
+  MAX_SID_BYTES,
   normalize,
   parseLength,
   partitionQueue,
@@ -2628,6 +2629,7 @@ export function App() {
       setSource(origin);
       setShareUrl('');
       setCopied(false);
+      if (blob.size > MAX_SID_BYTES) throw Error('This file is too large to be a SID tune.');
       const data = await readBytes(blob);
       const magic = String.fromCharCode(data[0], data[1], data[2], data[3]);
       if (data.length < 124 || magic !== 'PSID') throw Error('Choose a PSID .sid file (RSID needs full C64 emulation).');
@@ -2777,7 +2779,7 @@ export function App() {
           const response = await fetch(url, { cache: 'force-cache' });
           if (!response.ok) continue;
           const blob = await response.blob();
-          if (blob.size < 124 || blob.size > 1024 * 1024) continue;
+          if (blob.size < 124 || blob.size > MAX_SID_BYTES) continue;
           await cache.put(url, new Response(blob, { headers: { 'Content-Type': 'application/octet-stream' } }));
         } catch {
         } finally {
@@ -2811,7 +2813,7 @@ export function App() {
       clearTimeout(timer);
       if (!response.ok) throw Error('The mirror returned ' + response.status + ' for this tune.');
       const blob = await response.blob();
-      if (blob.size < 124 || blob.size > 1024 * 1024) throw Error('The mirror did not return a valid SID file.');
+      if (blob.size < 124 || blob.size > MAX_SID_BYTES) throw Error('The mirror did not return a valid SID file.');
       const loaded = await open(blob, path.split('/').pop() || 'tune.sid', fromCache ? 'HVSC / ' + path + ' (local cache)' : 'HVSC / ' + path);
       if (loaded) {
         setSharePath(path);
@@ -3399,6 +3401,7 @@ export function App() {
   const [loopInfo, setLoopInfo] = useState<{ key: string; loop: Loop | null } | null>(null);
   const loopWorkerRef = useRef<Worker | null>(null);
   const loopJobRef = useRef(0);
+  const loopBusyRef = useRef(false);
   const knownLength = React.useMemo(
     () => parseLength(sharePath ? metadata.lengths[sharePath]?.[subtune] : undefined),
     [sharePath, subtune, catalogReady],
@@ -3425,6 +3428,12 @@ export function App() {
   useEffect(() => {
     const bytes = loadedBytesRef.current;
     if (!tuneSerial || !bytes || typeof Worker === 'undefined') return;
+    // A scan still at work on an earlier tune is of no use any more.
+    if (loopBusyRef.current) {
+      loopWorkerRef.current?.terminate();
+      loopWorkerRef.current = null;
+    }
+    loopBusyRef.current = true;
     let w = loopWorkerRef.current;
     if (!w) {
       w = new Worker(new URL('./loop-worker.ts', import.meta.url), { type: 'module' });
@@ -3433,7 +3442,9 @@ export function App() {
     const id = ++loopJobRef.current,
       key = loopKey;
     w.onmessage = (e: MessageEvent<LoopReply>) => {
-      if (e.data.id === loopJobRef.current) setLoopInfo({ key, loop: e.data.loop });
+      if (e.data.id !== loopJobRef.current) return;
+      loopBusyRef.current = false;
+      setLoopInfo({ key, loop: e.data.loop });
     };
     w.postMessage({ id, bytes: bytes.slice(), subtune, seconds: scanSeconds, primary: sidPrimary, secondary: sidSecondary });
   }, [tuneSerial, subtune, scanSeconds]);

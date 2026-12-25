@@ -102,3 +102,9 @@ export type SleepSetting = 'off' | '30' | '60';
 export const sleepGain = (msLeft: number) => Math.min(1, Math.max(0, msLeft / 60_000)) ** 2;
 /** Minutes left as the tooltip tells them: 1 stands for the last minute. */
 export const sleepMinutes = (msLeft: number) => Math.max(0, Math.ceil(msLeft / 60_000));
+
+/** Whether a Last.fm login that comes back at `now` was begun in this browser, at `asked`, within the hour. */
+export const loginExpected = (asked: unknown, now: number) => typeof asked === 'number' && now >= asked && now - asked < 3_600_000;
+
+/** No SID tune comes near this size; the memory of the C64 is 64 KB. */
+export const MAX_SID_BYTES = 1024 * 1024;

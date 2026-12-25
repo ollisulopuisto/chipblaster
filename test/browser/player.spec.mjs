@@ -221,12 +221,16 @@ test('the control hatch opens and closes', async ({ page }) => {
 });
 
 test('the sleep timer fades the last minute, stops the music and goes back to off', async ({ page }) => {
+  // Level match slowly changes the loudness by itself.
+  await page.addInitScript(() => localStorage.setItem('chipblaster.leveler', 'off'));
   await page.clock.install();
   await open(page, link(COMMANDO));
   await playKey(page).click();
   await sounds(page);
   const loudest = async () => { let top = 0; for (let i = 0; i < 8; i++) { top = Math.max(top, await peak(page)); await page.waitForTimeout(60); } return top; };
-  const full = await loudest();
+  // A tune can start with a short click louder than its music: full loudness is what two readings in a row agree on.
+  let full = 0;
+  await expect.poll(async () => { const was = full; full = await loudest(); return Math.abs(full - was) / full; }, { message: 'the loudness should settle' }).toBeLessThan(0.05);
   if (await page.locator('.setup-lid').getAttribute('aria-expanded') !== 'true') await page.locator('.setup-lid').click();
   const place = (name) => page.getByRole('radiogroup', { name: 'Sleep timer' }).getByRole('radio', { name });
   await place('30 minutes').click();

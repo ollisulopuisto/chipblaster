@@ -45,7 +45,11 @@ export const FN = {
   ],
   click: [
     'FEATHER TOUCH CLICK',
-    'Mechanical key sounds, and the disk drive that loads each new visual effect. Up is OFF. Pushed in is SOFT: quiet, and mostly silent while music plays. Pushed in with the lamp lit is FULL, which adds more. Press to change.',
+    'Mechanical key sounds, and the disk drive that loads each new visual effect. OFF is silent. SOFT is quiet, and mostly silent while music plays. FULL adds more.',
+  ],
+  sleep: [
+    'GOOD NIGHT AUTO STOP',
+    'Stops the music after 30 or 60 minutes. The sound fades during the last minute, and the lever returns to OFF. Moving the lever starts the time again.',
   ],
   core: [
     'ENHANCED SOUND',
@@ -69,7 +73,7 @@ export const FN = {
   ],
   setup: [
     'CONTROL',
-    'The hatch under the speaker: MANUAL, NOTES, CLICK, ENHANCED and LAST.FM. Press the lid or pull it down to open it. Press or lift its front edge to close it.',
+    'The hatch under the speaker: MANUAL, NOTES, CLICK, SLEEP, ENHANCED, LEVEL MATCH and LAST.FM. Press the lid or pull it down to open it. Press or lift its front edge to close it.',
   ],
   manual: ["OWNER'S MANUAL", 'Opens this manual.'],
 } as const;

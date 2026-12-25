@@ -1,4 +1,4 @@
-import { ControlLid, SpeakerDoors } from './panels';
+import { ControlLid, SlideSelector, SpeakerDoors } from './panels';
 import { foldSheet } from './manual-fold';
 import { FN, tip } from './features';
 import { LinerNotes } from './liner-notes';
@@ -22,6 +22,7 @@ import {
   selectQueueTrack,
   splitFolder,
   tuneName,
+  type SleepSetting,
 } from './logic';
 import './style.css';
 import { createSpace } from './space';
@@ -53,6 +54,7 @@ const SHOW_LOAD = (() => {
     return false;
   }
 })();
+import { useSleepTimer } from './sleep';
 import { MechSound, trackFor, type MechLevel } from './mech-sound';
 import { LastfmClient, Scrobbler, cleanArtist, lastfmConfigured } from './lastfm';
 import { loopEnd, LOOP_FADE_SECONDS, LOOP_SCAN_EXTRA, type Loop } from './sid-loop';
@@ -85,6 +87,16 @@ import {
   C64_SCREEN_ROWS,
 } from './c64-viz';
 
+const CLICK_PLACES = [
+  { value: 'off', print: 'OFF', label: 'off' },
+  { value: 'soft', print: 'SOFT', label: 'soft' },
+  { value: 'full', print: 'FULL', label: 'full' },
+] as const;
+const SLEEP_PLACES = [
+  { value: 'off', print: 'OFF', label: 'off' },
+  { value: '30', print: '30', label: '30 minutes' },
+  { value: '60', print: '60', label: '60 minutes' },
+] as const;
 type QueueTrack = { id: string; name: string; path: string; generated?: boolean };
 const QUEUE_KEY = 'chipblaster-playlist-v1';
 const loadSavedQueue = (): { queue: QueueTrack[]; played: string[] } => {
@@ -1830,6 +1842,8 @@ export function App() {
   const [peqEnabled, setPeqEnabled] = useState([false, false, false]);
   const eqNodes = useRef<BiquadFilterNode[]>([]);
   const [volume, setVolume] = useState(75);
+  /** How far the sleep timer has turned the sound down: 1 is not at all. */
+  const sleepFadeRef = useRef(1);
   const [wideOn, setWideOn] = useState(true);
   const [jp, setJp] = useState(() => {
     try {
@@ -2025,7 +2039,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   useEffect(() => {
-    if (playerRef.current?.outputGain) playerRef.current.outputGain.gain.value = volume / 100;
+    if (playerRef.current?.outputGain) playerRef.current.outputGain.gain.value = (volume / 100) * sleepFadeRef.current;
   }, [volume]);
   const [favorites, setFavorites, favoriteStore] = useLocalState<string[]>('sid-favorites.v1', []);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -2558,7 +2572,7 @@ export function App() {
         : new JsSID(4096, 0.0002)) as unknown as Player;
       p.setSIDModels(sidPrimary, sidSecondary);
       if (p.outputGain) {
-        p.outputGain.gain.value = volume / 100;
+        p.outputGain.gain.value = (volume / 100) * sleepFadeRef.current;
         const entryTap = p.analyser;
         const lv = new Leveler(p.audioContext);
         lv.onChange = setLevelDb;
@@ -3276,6 +3290,22 @@ export function App() {
     setPlaying(false);
     setSeeking(false);
   };
+  const [sleep, setSleep] = useState<SleepSetting>('off');
+  const sleepLeft = useSleepTimer(
+    sleep,
+    fade => {
+      if (fade === sleepFadeRef.current) return;
+      const back = fade > sleepFadeRef.current,
+        p = playerRef.current;
+      sleepFadeRef.current = fade;
+      // One step a second, smoothed. After the end the sound comes back only when the last of the music has left the engine.
+      if (p?.outputGain) p.outputGain.gain.setTargetAtTime((volume / 100) * fade, p.audioContext.currentTime + (back && !playing ? 0.5 : 0), 0.3);
+    },
+    () => {
+      stop();
+      setSleep('off');
+    },
+  );
   const toggle = async (force?: 'play' | 'pause') => {
     if (radioRef.current && force === 'pause') stopRadio();
     const shouldPause = force ? force === 'pause' : playing;
@@ -5027,47 +5057,22 @@ export function App() {
                 >
                   <span aria-hidden="true">i</span>NOTES
                 </button>
-                <div
-                  className="click-selector"
-                  role="radiogroup"
-                  aria-label="Key click sounds"
-                  title={tip('click') + ' · now ' + mechLevel.toUpperCase()}
-                  onKeyDown={e => {
-                    const order: MechLevel[] = ['off', 'soft', 'full'],
-                      at = order.indexOf(mechLevel);
-                    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-                      e.preventDefault();
-                      setMechLevel(order[Math.min(2, at + 1)]);
-                    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-                      e.preventDefault();
-                      setMechLevel(order[Math.max(0, at - 1)]);
-                    }
-                  }}
-                >
-                  <span className="click-selector-name">CLICK</span>
-                  <div
-                    className="click-selector-track"
-                    style={{ '--p': mechLevel === 'off' ? 0 : mechLevel === 'soft' ? 0.5 : 1 } as React.CSSProperties}
-                  >
-                    <span className="click-selector-lever" aria-hidden="true" />
-                    {(['off', 'soft', 'full'] as MechLevel[]).map(level => (
-                      <button
-                        key={level}
-                        type="button"
-                        role="radio"
-                        aria-checked={mechLevel === level}
-                        aria-label={level}
-                        tabIndex={mechLevel === level ? 0 : -1}
-                        onClick={() => setMechLevel(level)}
-                      />
-                    ))}
-                  </div>
-                  <div className="click-selector-legends" aria-hidden="true">
-                    <span>OFF</span>
-                    <span>SOFT</span>
-                    <span>FULL</span>
-                  </div>
-                </div>
+                <SlideSelector
+                  name="CLICK"
+                  label="Key click sounds"
+                  tip={tip('click') + ' · now ' + mechLevel.toUpperCase()}
+                  value={mechLevel}
+                  places={CLICK_PLACES}
+                  onChange={setMechLevel}
+                />
+                <SlideSelector
+                  name="SLEEP"
+                  label="Sleep timer"
+                  tip={tip('sleep') + (sleepLeft === null ? ' · now OFF' : ' · ' + sleepLeft + ' min left')}
+                  value={sleep}
+                  places={SLEEP_PLACES}
+                  onChange={setSleep}
+                />
                 <button
                   type="button"
                   className="manual-key core-key"

@@ -55,6 +55,7 @@ The thumbwheel cycles 30 effects built after the demoscene's best-rated C64 prod
 - The classics: raster bars, sprite multiplexing, char plasma, rotozoomer, tunnel, open borders, DYCP, FLD, FLI and linecrunch.
 - Cycle visualizer presets with the thumbwheel; fold the case to hide the visualizer while music keeps playing.
 - Share a link to the current tune, and save favorites in this browser.
+- GOOD NIGHT AUTO STOP (the SLEEP selector in the control hatch) stops the music after 30 or 60 minutes. The sound fades during the last minute and the lever returns to OFF.
 - LINER NOTES (the NOTES key in the control hatch, or `N`) opens a paper slip about the tune: release, clock and chip from the file's header, and the covers, artists and composers' stories from the HVSC's SID Tune Information List (STIL). The list (about 1 MB compressed) is fetched from hvsc.c64.org when the notes are first opened and kept in the browser for 60 days; it is not bundled. The notes on the playing sub-tune are marked.
 - Drop a `.sid` file anywhere on the page to play it. It is not uploaded.
 - An in-app manual (MANUAL key on the base plate) lists the controls and shortcuts.
@@ -113,7 +114,7 @@ For local testing put `VITE_LASTFM_API_KEY` and `VITE_LASTFM_SIGNER` in `.env.lo
 
 ## SID engines
 
-The default sound comes from libsidplayfp's SIDLite (WebAssembly, GPL-2.0-or-later, `libsidplayfp-wasm`), shown as LITE in the status window. The ENHANCED key in the OPTION hatch switches to reSIDfp (RESID), the emulation closest to the real chip and several times heavier. The choice is remembered. If an engine cannot start, or the sound runs out repeatedly because the device is too slow, the player steps down on its own: RESID to LITE, and LITE to the original jsSID (JS). The status window always shows which engine is playing.
+The default sound comes from libsidplayfp's SIDLite (WebAssembly, GPL-2.0-or-later, `libsidplayfp-wasm`), shown as LITE in the status window. The ENHANCED key in the CONTROL hatch switches to reSIDfp (RESID), the emulation closest to the real chip and several times heavier. The choice is remembered. If an engine cannot start, or the sound runs out repeatedly because the device is too slow, the player steps down on its own: RESID to LITE, and LITE to the original jsSID (JS). The status window always shows which engine is playing.
 
 `?engine=js`, `?engine=sidlite` and `?engine=residfp` force an engine without remembering it, and `?debug` shows a readout of the engine and its load.
 
@@ -121,4 +122,4 @@ The engine renders in a Web Worker (`src/fp-worker.ts`) and streams PCM to a sma
 
 ## Control hatch and video standard
 
-MANUAL, NOTES, CLICK, ENHANCED, LEVEL MATCH and LAST.FM sit under a CONTROL hatch below the speaker. The lid is a flap hinged along its bottom edge: a press lets it fall open against a damper, and a press on its front edge shuts it. It can also be moved by finger, as can the speaker doors (`src/panels.tsx`). The hatch state is remembered. The status window in the title display shows PAL or NTSC from the tune's header (when the header does not say, neither lights and PAL is used) and, on the row below, the SID engine in use: JS, LITE or RESID. The sub-tune counter is hidden when a tune has only one. The display itself is not interactive: sub-tunes are stepped with the SUBTUNE keys in the transport heading (or `[` and `]`).
+MANUAL, NOTES, CLICK, SLEEP, ENHANCED, LEVEL MATCH and LAST.FM sit under a CONTROL hatch below the speaker. The lid is a flap hinged along its bottom edge: a press lets it fall open against a damper, and a press on its front edge shuts it. It can also be moved by finger, as can the speaker doors (`src/panels.tsx`). The hatch state is remembered. The status window in the title display shows PAL or NTSC from the tune's header (when the header does not say, neither lights and PAL is used) and, on the row below, the SID engine in use: JS, LITE or RESID. The sub-tune counter is hidden when a tune has only one. The display itself is not interactive: sub-tunes are stepped with the SUBTUNE keys in the transport heading (or `[` and `]`).

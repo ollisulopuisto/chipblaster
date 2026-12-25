@@ -188,3 +188,27 @@ export function ControlLid({ open, onChange, onLatch, tip }: { open: boolean; on
     <button type="button" data-grip className="setup-tab" aria-label="Close control hatch" aria-expanded={open} aria-controls="setup-keys" title={tip} inert={!open} onClick={() => onChange(false)}><span>CONTROL</span></button>
   </div></div>;
 }
+
+/** A lever with a few fixed places, named on the panel under it. */
+export function SlideSelector<T extends string>({ name, label, tip, value, places, onChange }: {
+  name: string; label: string; tip: string; value: T; places: readonly { value: T; print: string; label: string }[]; onChange: (value: T) => void;
+}) {
+  const at = places.findIndex(place => place.value === value);
+  const move = (e: React.KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const to = clamp(at + step, 0, places.length - 1);
+    onChange(places[to].value);
+    e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')[to].focus();
+  };
+  return <div className="click-selector" role="radiogroup" aria-label={label} title={tip} onKeyDown={move}>
+    <span className="click-selector-name">{name}</span>
+    <div className="click-selector-track" style={{ '--p': at / (places.length - 1) } as React.CSSProperties}>
+      <span className="click-selector-lever" aria-hidden="true" />
+      {places.map(place => <button key={place.value} type="button" role="radio" aria-checked={place.value === value} aria-label={place.label}
+        tabIndex={place.value === value ? 0 : -1} onClick={() => onChange(place.value)} />)}
+    </div>
+    <div className="click-selector-legends" aria-hidden="true">{places.map(place => <span key={place.value}>{place.print}</span>)}</div>
+  </div>;
+}

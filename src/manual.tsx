@@ -35,7 +35,7 @@ export function Manual({ onFold }: { onFold: () => void }) {
       </section>
       <section><b><i>7</i>CONTROL HATCH</b>
         <p>Press the CONTROL lid, under the speaker, and it drops open; or pull it down by hand. To close it, press its front edge or lift it. Let go halfway, the lid falls open. Inside are six controls.</p>
-        <p>MANUAL opens these instructions. NOTES opens the liner notes of the tune: its release, the song it covers and what the composer has told about it. CLICK selects the key sound: OFF, SOFT or FULL. ENHANCED selects the RESID engine; it stays pushed in while on. The HQ ENHANCED lamp on the case top lights while it is on. LEVEL MATCH evens out the volume from tune to tune; it stays pushed in while on. LAST.FM connects or disconnects the scrobble link (where fitted).</p>
+        <p>MANUAL opens these instructions. NOTES opens the liner notes of the tune: its release, the song it covers and what the composer has told about it. CLICK selects the key sound: OFF, SOFT or FULL. SLEEP stops the music after 30 or 60 minutes: the sound fades during the last minute, and then the lever slides back to OFF. ENHANCED selects the RESID engine; it stays pushed in while on. The HQ ENHANCED lamp on the case top lights while it is on. LEVEL MATCH evens out the volume from tune to tune; it stays pushed in while on. LAST.FM connects or disconnects the scrobble link (where fitted).</p>
       </section>
       <section><b><i>8</i>USE AS AN APP</b>
         <p>CHIPBLASTER may be installed as an application. It then runs full screen with its own icon, and continues to play with the screen locked.</p>

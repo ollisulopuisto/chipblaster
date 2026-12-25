@@ -219,6 +219,31 @@ test('the control hatch opens and closes', async ({ page }) => {
   await expect(lid).toHaveAttribute('aria-expanded', was);
 });
 
+test('the sleep timer fades the last minute, stops the music and goes back to off', async ({ page }) => {
+  await page.clock.install();
+  await open(page, link(COMMANDO));
+  await playKey(page).click();
+  await sounds(page);
+  const loudest = async () => { let top = 0; for (let i = 0; i < 8; i++) { top = Math.max(top, await peak(page)); await page.waitForTimeout(60); } return top; };
+  const full = await loudest();
+  if (await page.locator('.setup-lid').getAttribute('aria-expanded') !== 'true') await page.locator('.setup-lid').click();
+  const place = (name) => page.getByRole('radiogroup', { name: 'Sleep timer' }).getByRole('radio', { name });
+  await place('30 minutes').click();
+  await expect(page.getByRole('radiogroup', { name: 'Sleep timer' })).toHaveAttribute('title', /30 min left/);
+  await page.clock.fastForward('28:00');
+  await expect(page.getByRole('radiogroup', { name: 'Sleep timer' })).toHaveAttribute('title', /2 min left/);
+  expect(await loudest()).toBeGreaterThan(full * 0.8);
+  await page.clock.fastForward('01:30');
+  await expect.poll(loudest, { message: 'the sound should be turned down' }).toBeLessThan(full * 0.4);
+  expect(await loudest(), 'but not off yet').toBeGreaterThan(0.001);
+  await page.clock.fastForward('00:31');
+  await expect(place('off')).toBeChecked();
+  await expect(playKey(page)).toHaveClass(/depth-stop/);
+  await silent(page);
+  await playKey(page).click();
+  await expect.poll(loudest, { message: 'the next tune plays at full loudness' }).toBeGreaterThan(full * 0.8);
+});
+
 // Notes each stroke of the second needle (the blue-green one) as the meter draws it: how strong it is and where its tip lands.
 const watchNeedle = () => {
   const { lineTo, stroke } = CanvasRenderingContext2D.prototype;

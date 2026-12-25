@@ -2777,9 +2777,11 @@ export function App() {
       p.start(sub);
       setSubtune(sub);
     }
+    // A stop in the meantime has rewound the new engine too, and a press on play may already have started it again.
+    if (stops !== stopsRef.current) return;
     if (at > 1 && p.seek) await p.seek(at);
     if (was) await p.audioContext.resume().catch(() => {});
-    if (stops !== stopsRef.current) return stop();
+    if (stops !== stopsRef.current) return;
     if (was) {
       p.tapeRate = 1;
       p.playcont();

@@ -47,14 +47,18 @@ const locateFile = (path: string) => path.endsWith('.wasm') ? (kind === 'residfp
 const fresh = () => new SidAudioEngine({ engine: kind, sampleRate, stereo: true, locateFile } as any);
 
 let sidModel: 'MOS6581' | 'MOS8580' = 'MOS6581';
-const applyModel = () => engine!.setEmulationConfig({ sidModel, forceSidModel: false } as any);
+const applyModel = (to: SidAudioEngine | null) => to?.setEmulationConfig({ sidModel, forceSidModel: false } as any);
 
 async function reload(song: number) {
   if (!bytes) return;
+  // The sink may ask for sound while the tune is loading: until then there is no engine to ask.
   engine?.dispose();
-  engine = fresh();
-  await engine.loadSidBuffer(bytes, song);
-  await applyModel();
+  engine = null;
+  const next = fresh();
+  await next.loadSidBuffer(bytes, song);
+  await applyModel(next);
+  engine = next;
+  wanted = 0; // asked of the engine before this one; the sink asks again when it hears that the tune is loaded
   analysis = new (SidCore as any)(sampleRate, 0);
   analysis.setSIDModels(models[0], models[1]);
   analysis.loadbuffer(bytes, song);
@@ -120,7 +124,6 @@ async function handle(m: Cmd) {
     if (m.type === 'init') {
       sampleRate = m.sampleRate; kind = m.engine; sink = m.port;
       sink.onmessage = ev => { if (ev.data.type === 'need') { wanted = Math.max(wanted, 0) + ev.data.frames; void pump(); } };
-      engine = fresh();
       postMessage({ type: 'ready' });
     } else if (m.type === 'load') {
       gen = m.gen; wanted = 0; bytes = m.bytes; await reload(m.subtune); sink.postMessage({ type: 'loaded', gen });
@@ -136,7 +139,7 @@ async function handle(m: Cmd) {
       sidModel = m.primary === 8580 ? 'MOS8580' : 'MOS6581';
       models = [m.primary, m.secondary];
       analysis?.setSIDModels(m.primary, m.secondary);
-      if (bytes) await applyModel();
+      if (bytes) await applyModel(engine);
     } else if (m.type === 'seek') {
       gen = m.gen; wanted = 0; seekCancelled = false;
       if (engine && engine.getTimeMs() / 1000 > m.seconds - 0.25) await reload(subtune);

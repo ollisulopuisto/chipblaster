@@ -25,5 +25,5 @@ libsidplayfp-wasm).
 
 ## Not covered
 
-The HVSC tunes and metadata (High Voltage SID Collection) are not part of this repository and are not covered by the license of this
+The HVSC tunes, metadata and SID Tune Information List (High Voltage SID Collection) are not part of this repository and are not covered by the license of this
 program. Commodore and C64 belong to their owners.

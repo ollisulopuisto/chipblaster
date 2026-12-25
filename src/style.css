@@ -1914,11 +1914,8 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell .flip-stage.flipped .flip-back .selector-button-block>.hifi-slide{flex:1 1 auto!important;gap:0!important}
 }
 
-/* Phones: one large oval driver, like a car door speaker. Tablet and desktop keep the pair. */
 @media(max-width:560px){
 .c64-shell .player-body>.base-plate{grid-template-columns:1fr;justify-items:center;row-gap:14px}
-.c64-shell .base-plate .speaker-recess.right{display:none}
-.c64-shell .base-plate .speaker-recess.left{width:min(82%,300px)!important;height:min(56vw,208px)!important;border-radius:50%;justify-self:center}
 .c64-shell .base-center{grid-column:1;grid-row:2}
 }
 
@@ -2023,21 +2020,18 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 
 /* Stereo enhance: three speakers are fixed on a dark baffle, sunk into the wood like a cassette bay. Two doors run inside the bay, so no rails
    show. Off, they cover the outer pair; on, they meet in the middle and complete the badge that crosses both. src/panels.tsx moves them.
-   C64 finish: ribbed breadbin plastic with a metal badge. Prototype finish: brushed metal with engraved lettering. Phones keep their single oval. */
-.c64-shell .base-plate .speaker-recess{cursor:pointer}
-.c64-shell .base-plate .speaker-recess.middle,.c64-shell .speaker-track,.c64-shell .speaker-bay{display:none}
-@media(min-width:561px){
-.c64-shell .player-body>.base-plate.plate-slide{--d:clamp(72px,17vw,132px);--door:calc(var(--d) + 16px);--step:calc(var(--d) * 1.5 + 24px);grid-template-columns:1fr;grid-template-rows:auto auto;justify-items:center;row-gap:8px}
+   C64 finish: ribbed breadbin plastic with a metal badge. Prototype finish: brushed metal with engraved lettering. Phones keep the nameplate below, because the doors are too narrow for it. */
+.c64-shell .player-body>.base-plate.plate-slide{--d:clamp(72px,17vw,132px);--door:calc(var(--d) + 16px);--high:var(--door);--step:calc(var(--d) * 1.5 + 24px);grid-template-columns:1fr;grid-template-rows:auto auto;justify-items:center;row-gap:8px}
 .c64-shell .plate-slide .base-center{display:contents}
 .c64-shell .plate-slide .base-nameplate{display:none}
 .c64-shell .plate-slide .speaker-recess{grid-area:1/1;z-index:1;display:block!important;justify-self:center!important}
 .c64-shell .plate-slide .speaker-recess.left{transform:translateX(calc(var(--step) * -1))}
 .c64-shell .plate-slide .speaker-recess.right{transform:translateX(var(--step))}
-.c64-shell .speaker-bay,.c64-shell .speaker-track{grid-area:1/1;position:relative;display:block;width:calc(var(--step) * 2 + var(--door));height:var(--door);border-radius:5px}
+.c64-shell .speaker-bay,.c64-shell .speaker-track{grid-area:1/1;position:relative;display:block;width:calc(var(--step) * 2 + var(--door));height:var(--high);border-radius:5px}
 .c64-shell .speaker-bay{z-index:0;background:repeating-linear-gradient(0deg,#0003 0 1px,#0000 1px 3px),repeating-linear-gradient(90deg,#fff1 0 1px,#0000 1px 3px),linear-gradient(#1d1914,#2b251d);box-shadow:0 0 0 3px #16110c,0 0 0 5px #a1957a,0 -1px 0 5px #e4dabb,0 2px 3px 5px #0007}
 .c64-shell .speaker-track{z-index:2;overflow:hidden;pointer-events:none}
 .c64-shell .speaker-track::after{content:'';position:absolute;inset:0;z-index:2;border-radius:5px;box-shadow:inset 0 5px 7px #000a,inset 0 0 0 1px #0009,inset 6px 0 7px -4px #000a,inset -6px 0 7px -4px #000a}
-.c64-shell .speaker-door{position:absolute;top:0;left:calc(50% - var(--door));width:var(--door);height:var(--door);box-sizing:border-box;overflow:hidden;pointer-events:auto;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;background:repeating-linear-gradient(#0000 0 5px,#4a402f 5px 7px,#d9cba8 7px 8px),linear-gradient(90deg,#a5977a,#b9ab8c 30%,#b3a586);box-shadow:inset -1px 0 #5e5340,inset 1px 0 #d8caa7,0 0 9px #000b}
+.c64-shell .speaker-door{position:absolute;top:0;left:calc(50% - var(--door));width:var(--door);height:var(--high);box-sizing:border-box;overflow:hidden;pointer-events:auto;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;background:repeating-linear-gradient(#0000 0 5px,#4a402f 5px 7px,#d9cba8 7px 8px),linear-gradient(90deg,#a5977a,#b9ab8c 30%,#b3a586);box-shadow:inset -1px 0 #5e5340,inset 1px 0 #d8caa7,0 0 9px #000b}
 .c64-shell .speaker-door.right{left:50%;box-shadow:inset 1px 0 #d8caa7,inset -1px 0 #5e5340,0 0 9px #000b}
 .c64-shell .speaker-door:active{cursor:grabbing}
 /* the finger pull: a smooth hollow moulded into the ribs */
@@ -2059,6 +2053,14 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell.jp .speaker-door .door-badge{border:0;background:none;box-shadow:none}
 .c64-shell.jp .door-badge::before{content:none}
 .c64-shell.jp .door-print{top:50%;text-shadow:0 1px #fff9}
+/* Phones: the same three round drivers, in a low row. */
+@media(max-width:560px){
+.c64-shell .player-body>.base-plate.plate-slide{--door:clamp(48px,calc(25vw - 25px),112px);--step:calc(var(--door) * 1.5);--high:var(--door);--d:calc(var(--door) - 10px);row-gap:16px}
+.c64-shell .plate-slide .base-center{display:flex;grid-column:1;grid-row:2}
+.c64-shell .plate-slide .base-nameplate{display:flex}
+.c64-shell .base-plate.plate-slide .speaker-recess{width:var(--d)!important;height:var(--d)!important}
+.c64-shell .plate-slide .speaker-bay{min-height:0;padding:0}
+.c64-shell .door-badge{display:none}
 }
 @media(min-width:561px) and (max-width:700px){.c64-shell .door-badge{width:calc(100% - 28px);height:34px}.c64-shell .door-print b{font-size:12px;letter-spacing:.22em;margin:0 .03em 0 .22em}.c64-shell .door-print span{font-size:6px;letter-spacing:.14em;margin:0 .2em 0 .3em}}
 
@@ -2222,7 +2224,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
    for real (clip-path), so the page behind it shows through; the shadow moves to the parent so it follows the cut. */
 .c64-shell .screen-carriage{--screen-inset:1.25%}
 .c64-shell{--shell-pad:22px;--cut-w:calc(var(--shell-pad) + 4px);clip-path:polygon(-200px -400px,calc(100% + 200px) -400px,calc(100% + 200px) var(--neck-top,0px),calc(100% - var(--cut-w)) var(--neck-top,0px),calc(100% - var(--cut-w)) calc(var(--neck-top,0px) + var(--neck-h,0px)),calc(100% + 200px) calc(var(--neck-top,0px) + var(--neck-h,0px)),calc(100% + 200px) calc(100% + 400px),-200px calc(100% + 400px),-200px calc(var(--neck-top,0px) + var(--neck-h,0px)),var(--cut-w) calc(var(--neck-top,0px) + var(--neck-h,0px)),var(--cut-w) var(--neck-top,0px),-200px var(--neck-top,0px))}
-.device-stage{filter:drop-shadow(0 0 .7px #8d8067) drop-shadow(0 10px 11px #0003)}
 @media(max-width:700px){.c64-shell .screen-carriage{--screen-inset:12px}.c64-shell{--shell-pad:9px;--cut-w:calc(12px + var(--shell-pad) + 4px)}}
 
 /* The screen sits a little behind the case: the case walls and the header shade its edges. */
@@ -2329,7 +2330,9 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 :root{--alu-grain:url('./textures/alu-grain.png');--wood:url('./textures/wood.jpg');--screw:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cdefs%3E%3CradialGradient id='s' cx='.35' cy='.3' r='.8'%3E%3Cstop offset='0' stop-color='%23f4f2ec'/%3E%3Cstop offset='.6' stop-color='%23b4b1a8'/%3E%3Cstop offset='1' stop-color='%237d7a72'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='6' cy='6' r='5' fill='url(%23s)' stroke='%235e5b54' stroke-width='.8'/%3E%3Cpath d='M3.2 6h5.6M6 3.2v5.6' stroke='%2347453f' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
  --alu-hi:#ecebe5;--alu-mid:#d2d0c9;--alu-lo:#b4b2aa;--alu-edge:#8d8b84;--ink:#1c1c1a;--black-1:#3a3a38;--black-2:#1e1e1d;--black-3:#121211}
 /* Shell: aluminium face, walnut cheeks */
-.device-stage>.c64-shell,.c64-shell{background:var(--wood) left top/var(--shell-pad,22px) 420px repeat-y,var(--wood) right top/var(--shell-pad,22px) 420px repeat-y,linear-gradient(100deg,transparent 18%,#ffffff55 42%,transparent 62%),var(--alu-grain) 0 0/300px 300px,linear-gradient(180deg,var(--alu-hi),var(--alu-mid) 38%,var(--alu-lo))!important;border:1px solid #6f6d66!important;border-radius:14px 14px 9px 9px!important;box-shadow:inset 0 1px 0 #fffc,inset 0 -2px 4px #0003!important}
+.device-stage>.c64-shell,.c64-shell{background:var(--wood) left top/var(--shell-pad,22px) 420px repeat-y,var(--wood) right top/var(--shell-pad,22px) 420px repeat-y,linear-gradient(100deg,transparent 18%,#ffffff55 42%,transparent 62%),var(--alu-grain) 0 0/300px 300px,linear-gradient(180deg,var(--alu-hi),var(--alu-mid) 38%,var(--alu-lo))!important;border:1px solid #6f6d66!important;border-radius:14px 14px 9px 9px!important;box-shadow:inset 0 1px 0 #fffc,inset 0 -2px 4px #0003,0 0 1px #8d8067,0 10px 22px #0003!important}
+/* The shadow belongs to the case and to the handle, each on its own. One filter over the whole device would be worked out again each time a needle moves. */
+.c64-shell .handle-pocket::before{filter:drop-shadow(0 0 .7px #8d8067) drop-shadow(0 10px 11px #0003)}
 .c64-shell::before{background:linear-gradient(#0000,#0000 40%,#f4f2ec 42%,#c9c6be 55%,#8d8b84 92%,#4f4d47 100%)!important}
 .c64-shell>.case-seam{background:linear-gradient(#4f4d47 0,#8d8b84 8%,#e7e5df 55%,#cfcdc5 100%)!important;box-shadow:0 2px 3px #0004!important}
 /* Handle: black rubber grip */
@@ -2340,6 +2343,8 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell .boombox-top{position:relative}
 .c64-shell .boombox-top::before,.c64-shell .boombox-top::after{content:'';position:absolute;top:50%;width:clamp(36px,13%,140px);height:21px;transform:translateY(-50%);background:repeating-linear-gradient(0deg,#1a1a18 0 2px,transparent 2px 5px);border-radius:2px;opacity:.75;pointer-events:none}
 .c64-shell .boombox-top::before{left:3%}.c64-shell .boombox-top::after{right:3%}
+/* On a tablet the stripes end where the lettering does. */
+@media(min-width:701px) and (max-width:920px){.c64-shell .boombox-top::after{width:min(13%,calc(45vw - 298px))}}
 /* Windows: black, with a silver edge */
 .c64-shell .now-playing-strip{outline:3px solid #151514;outline-offset:0;border-radius:3px}
 .c64-shell .screen-carriage>.deck{background:linear-gradient(115deg,#2b2b29,#161615 50%,#242422)!important;border:2px solid #98958d!important;border-radius:8px!important;box-shadow:inset 0 1px 0 #ffffff22,inset 0 0 0 1px #000,0 1px 0 #fff8!important}
@@ -2552,10 +2557,11 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell:not(.jp).c64-shell.c64-shell.c64-shell .console>.controls.transport-controls>:is(.favorite-key,.share-key,.dice-key,.radio-button):not(#k){--cap:radial-gradient(ellipse 72% 50% at 50% 34%,#ffffff1c,transparent 72%),linear-gradient(180deg,#968f7e,#7c7662 70%,#6b6655);--skc:linear-gradient(180deg,#524e42,#3d3a31);color:#ece7d6!important;align-items:flex-start!important;justify-content:space-between!important;padding:8px 10px 6px!important;text-shadow:0 1px 0 #0006!important}
 .c64-shell:not(.jp) .console>.controls.transport-controls>:is(.favorite-key,.share-key,.dice-key,.radio-button):not(#k) span.c64-legend{align-self:flex-start;color:#f1ecdc!important}
 .c64-shell:not(.jp) .console>.controls.transport-controls>:is(.favorite-key,.share-key,.dice-key,.radio-button):not(#k) svg:not(.pet-glyph){align-self:flex-end;margin:0 0 4px!important;color:#d9d3c1!important;opacity:.85}
-/* The name on the base plate gives a small wiggle once a minute: an invitation to click it. */
-.c64-shell .base-nameplate{cursor:pointer;animation:nameplate-wiggle 60s ease-in-out 20s infinite}
-@keyframes nameplate-wiggle{0%,3%,100%{transform:none}.4%{transform:rotate(-3deg) translateX(-3px)}.9%{transform:rotate(2.6deg) translateX(3px)}1.4%{transform:rotate(-2deg) translateX(-2px)}1.9%{transform:rotate(1.2deg)}2.4%{transform:rotate(-.6deg)}}
-@media(prefers-reduced-motion:reduce){.c64-shell .base-nameplate{animation:none}}
+/* The lower right screw of the case is loose: it turns a little once a minute, an invitation to press it. It lies over the painted screw. */
+.c64-shell>.loose-screw{position:absolute;right:var(--screw-x,calc(var(--shell-pad,22px) + 10px));bottom:10px;width:12px;height:12px;z-index:2;background:var(--screw) 0 0/12px 12px no-repeat;cursor:pointer;animation:screw-turn 60s ease-in-out 20s infinite}
+.c64-shell>.loose-screw::after{content:'';position:absolute;inset:-12px;border-radius:50%}
+@keyframes screw-turn{0%,3%,100%{transform:none}.5%{transform:rotate(-50deg)}1.1%{transform:rotate(28deg)}1.7%{transform:rotate(-14deg)}2.3%{transform:rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){.c64-shell>.loose-screw{animation:none}}
 /* The cap's flat top sits inside a raised rim, as on the real keys. */
 .c64-shell:not(.jp) .console>.controls.transport-controls>:is(.favorite-key,.share-key,.dice-key,.radio-button):not(#k){position:relative}
 .c64-shell:not(.jp) .console>.controls.transport-controls>:is(.favorite-key,.share-key,.dice-key,.radio-button):not(#k)::before{content:'';position:absolute;inset:4px 5px 11px;border-radius:6px 6px 9px 9px;border:0;background:linear-gradient(#ffffff22,#ffffff00 72%);pointer-events:none}
@@ -2842,3 +2848,30 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
   .c64-shell .vu-strip .wave-apertures{display:grid;grid-template-columns:repeat(2,auto);place-content:center;gap:3px 5px;padding:0}
   .c64-shell .vu-unit .vu-strip .wave-apertures .wave-aperture{width:17px;min-width:0;height:14px}
 }
+/* A door is one picture that slides; it is not painted again on the way. */
+.c64-shell .speaker-track:not([data-rest=off]):not([data-rest=on]) .speaker-door{will-change:transform}
+/* LINER NOTES: a paper slip like the manual, narrower and in one column. */
+.manual-overlay .manual-portal.notes-portal{width:min(520px,100%)}
+.notes-sheet{color:#1b1b1b}
+.notes-sheet h2{margin:14px 2px 0;font:800 20px/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#111;overflow-wrap:anywhere}
+.notes-sheet p{margin:6px 2px 0;font:13px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#1b1b1b;overflow-wrap:anywhere}
+.notes-sheet .notes-author{margin-top:2px;font-size:14px}
+.notes-sheet dl{margin:12px 2px;padding:8px 0;border-block:1px solid #c3c0b4;display:grid;gap:4px}
+.notes-sheet dl div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;font:12px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif}
+.notes-sheet dt{font-weight:700;color:#55534a}
+.notes-sheet dd{margin:0;overflow-wrap:anywhere}
+.notes-sheet .notes-body section{padding:8px 0 10px;border-bottom:1px solid #c3c0b4}
+.notes-sheet .notes-body b{display:inline-block;margin-left:2px;padding:2px 5px;font:800 10.5px/1.3 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.06em;color:#111}
+.notes-sheet .notes-body section[aria-current] b{background:#111;color:#f4f2ea}
+.notes-sheet .notes-body p span{color:#55534a}
+.notes-sheet .note-title{font-weight:700}
+.notes-sheet .note-title span{font-weight:400}
+.notes-sheet .notes-source{font-size:11px;color:#55534a}
+.notes-sheet .notes-source a{color:inherit;text-underline-offset:2px}
+/* A file held over the page: the case shows that it takes it. */
+.c64-shell.file-over{outline:3px dashed #e8c378;outline-offset:6px}
+/* The amber of the lamps and of the ring round a playing meter. */
+.c64-shell{--source-glow:#e5ab59}
+/* Six keys fill one row of the hatch, or two rows of three where it is narrower. The seventh, LAST.FM, makes it four and three. */
+.c64-shell .setup-hatch .base-keys{max-width:416px}
+@media(min-width:1040px){.c64-shell .setup-hatch .base-keys{max-width:none}.c64-shell .setup-hatch .base-keys>:is(.manual-key,.click-selector){width:126px;flex-basis:126px}.c64-shell .setup-hatch .base-keys>.level-key{padding:0 4px;gap:6px;white-space:nowrap}.c64-shell .setup-hatch .base-keys:has(.scrobble-key){max-width:540px}}

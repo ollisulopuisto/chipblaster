@@ -20,7 +20,7 @@ A portable SID station in the browser: browse and play the High Voltage SID Coll
 - Play PSID files with a lightweight JavaScript SID emulator; pick subtunes, switch SID 1 between 6581 and 8580 live, and choose 6581/8580/off for SID 2 on multi-SID tunes. The SID 2 keys are always on the panel; on a one-chip tune OFF stays pushed in and the 6581 and 8580 keys spring back when pressed.
 - Infinite play and the queue use catalog duration estimates (three minutes when unknown) as the longest a tune may play. A background worker also scans each SID for its loop (`src/sid-loop.ts`); when a whole loop fits inside that time, the tune fades out over four seconds and ends on the loop boundary. Tunes without a detectable loop end at the estimate. A dice key loads one random tune. Infinite play plays the queue first, then draws random tunes from what the browser shows when it is switched on: the search results, the star filter or the open folder.
 - Three voice meters with waveform lamps (SID 1 amber, SID 2 cyan), a master meter, a frequency spectrum and audio-driven speaker cones.
-- Two finishes share the same controls. The model wears the C64's colours and key names (RUN/STOP, CRSR, RESTORE, f1-f7). The first Osaka prototype, in brushed aluminium with the original legends (PLAY/PAUSE, STOP, SHARE, RANDOM), is a hidden extra. The manual hints at it; the way in is to click the name on the base plate, which wiggles once a minute and opens the scroller's `10 PRINT` prompt, and to type `LOAD"OSAKA"` there (the same command switches back). The choice is remembered in localStorage. In the style sheet, every C64 rule is scoped with `:not(.jp)`.
+- Two finishes share the same controls. The model wears the C64's colours and key names (RUN/STOP, CRSR, RESTORE, f1-f7). The first Osaka prototype, in brushed aluminium with the original legends (PLAY/PAUSE, STOP, SHARE, RANDOM), is a hidden extra. The manual hints at it; the way in is to press the loose screw in the lower right corner of the case, which turns a little once a minute and opens the scroller's `10 PRINT` prompt, and to type `LOAD"OSAKA"` there (the same command switches back). The choice is remembered in localStorage. In the style sheet, every C64 rule is scoped with `:not(.jp)`.
 - The player starts folded on every screen size (the carry handle opens it); `?fold=open` in a link starts it open.
 - LEVEL MATCH (on by default) evens out loud and quiet tunes (`src/leveler.ts`). It reads the tune's level before the tone controls, averages it, and moves the gain slowly toward about -18 dBFS RMS, within -9 to +6 dB. A soft limiter above 0.8 full scale catches peaks. The gain is saved per tune in localStorage; the key's tooltip shows the gain in use.
 - Bass, mid and treble tone knobs with optional parametric frequency/Q (tap or click the knob's name, or right-click or long-press the knob; double-click resets), plus volume on `+` / `-`.
@@ -31,7 +31,7 @@ A portable SID station in the browser: browse and play the High Voltage SID Coll
 
 The three scroller effects (DYCP scroller, Zoomscroll, Circle scroll) draw the C64 character-ROM letters and show the name of the tune and its author, followed by an optional message of your own (up to 256 characters). Accents are folded to plain letters (Ä and Å become A, Ö becomes O, ß becomes SS, Æ becomes AE, Ø becomes O) in the scroller and in the segment displays. Several effects also take a seed from the tune (its HVSC path, or its title and author for local files): it shifts the phase, rotates the colour ramps and changes the sprite colours, so each tune gets its own look.
 
-The message is an Easter egg. Press the quote key (Shift-2) anywhere on the page, or hold the CHIPBLASTER logo for a moment on a phone. The title display turns into a BASIC prompt, `10 PRINT "`, where you type the text; Enter keeps it (and remembers it in the browser), Esc cancels. The share link carries the message as `&m=...`, so whoever opens the link sees it in the scrollers.
+The message is an Easter egg. Press the loose screw in the lower right corner of the case, press the quote key (Shift-2) anywhere on the page, or hold the CHIPBLASTER logo for a moment on a phone. The title display turns into a BASIC prompt, `10 PRINT "`, where you type the text; Enter keeps it (and remembers it in the browser), Esc cancels. The share link carries the message as `&m=...`, so whoever opens the link sees it in the scrollers.
 
 ### Visualizer effects and their sources
 
@@ -55,9 +55,12 @@ The thumbwheel cycles 30 effects built after the demoscene's best-rated C64 prod
 - The classics: raster bars, sprite multiplexing, char plasma, rotozoomer, tunnel, open borders, DYCP, FLD, FLI and linecrunch.
 - Cycle visualizer presets with the thumbwheel; fold the case to hide the visualizer while music keeps playing.
 - Share a link to the current tune, and save favorites in this browser.
+- GOOD NIGHT AUTO STOP (the SLEEP selector in the control hatch) stops the music after 30 or 60 minutes. The sound fades during the last minute and the lever returns to OFF.
+- LINER NOTES (the NOTES key in the control hatch, or `N`) opens a paper slip about the tune: release, clock and chip from the file's header, and the covers, artists and composers' stories from the HVSC's SID Tune Information List (STIL). The list (about 1 MB compressed) is fetched from hvsc.c64.org when the notes are first opened and kept in the browser for 60 days; it is not bundled. The notes on the playing sub-tune are marked.
+- Drop a `.sid` file anywhere on the page to play it. It is not uploaded.
 - An in-app manual (MANUAL key on the base plate) lists the controls and shortcuts.
 
-Keyboard: `Space` play/pause, `S` stop, `←`/`→` previous/next song, `+`/`-` volume, `F` favorite, `E` eject (open the browser; the same key closes it), `[` `]` previous/next subtune, `1` saved tunes, `2`–`4` catalog browser. Shortcuts pause while typing.
+Keyboard: `Space` play/pause, `S` stop, `←`/`→` previous/next song, `+`/`-` volume, `F` favorite, `E` eject (open the browser; the same key closes it), `N` liner notes, `[` `]` previous/next subtune, `1` saved tunes, `2`–`4` catalog browser. Shortcuts pause while typing.
 
 ## Run locally
 
@@ -68,6 +71,8 @@ npm ci
 npm run dev       # dev server, URL printed by Vite
 npm run build     # production build in dist/
 npm run preview   # serve the build
+npm test            # logic tests, no browser
+npm run test:browser  # builds the site and uses it in Chromium (once: npx playwright install chromium)
 ```
 
 No server component is needed. The player fetches individual SID files from the Modland HVSC mirror, so the mirror must be reachable and allow browser (CORS) access. Recently played tunes are cached in the browser (up to 100 entries, subject to storage limits). Favorites and cached tunes stay local to each browser and origin; they do not sync between devices or domains.
@@ -78,7 +83,7 @@ No server component is needed. The player fetches individual SID files from the 
 
 ## Limitations
 
-- SID only. There is no local file picker, drag-and-drop or audio export.
+- SID only. There is no file picker or audio export; a local file has to be dropped on the page, which phones cannot do.
 - The emulator is lightweight: RSID tunes need full C64 emulation, and some digi effects or unusual players may sound different.
 - The catalog is a snapshot, not a live index; the mirror can lag or be unavailable.
 
@@ -89,6 +94,8 @@ CHIPBLASTER is free software: you can redistribute it and modify it under the te
 The UI code in `src/App.tsx` and `src/style.css` was written for this project. Bundled third-party code: Hermit's jsSID emulator (`src/vendor/hermit-jsSID.js`, permissive use with credit: https://github.com/og2t/jsSID/blob/master/README.txt), and 16-segment glyphs based on David Madison's MIT-licensed [LED-Segment-ASCII](https://github.com/dmadison/LED-Segment-ASCII) (`src/vendor/LED-SEGMENT-ASCII-LICENSE.txt`). Third-party parts keep their own licenses, listed in `THIRD-PARTY-NOTICES.md`. The HVSC tunes and metadata are not covered by this license.
 
 Credits, as listed in the in-app manual: libsidplayfp (Simon White's sidplay2, Antti Lankila, Leandro Nini and contributors; GPL-2.0-or-later) with SIDLite (Leandro Nini) and reSIDfp (Dag Lem, Antti Lankila, Ken Händel and Leandro Nini, after Dag Lem's reSID), built for the web by [libsidplayfp-wasm](https://github.com/chrisgleissner/libsidplayfp-wasm) (Chris Gleissner); jsSID by Hermit (Mihaly Horvath); the Silkscreen pixel font (SIL OFL, `src/fonts/OFL.txt`); the HVSC catalog served from the Modland mirror; the demoscene productions listed under the visualizer effects, found through CSDb; and the VIC-II palette as measured by Pepto. Disk drive sounds: recordings from the 1541 Ultimate firmware (`roms/sounds.bin`, Gideon Zweijtzer; GPL-3.0), in `src/drive-samples.ts`; the mixing and the head model follow VICE's drive sound code (Kajtar Zsolt), which was studied, not copied.
+
+Ideas taken from other players, without their code: showing the STIL beside the player, from [DeepSID](https://github.com/Chordian/deepsid) (Jens-Christian Huus) and [chip-player-js](https://github.com/mmontag/chip-player-js) (Matt Montag); dropping a file on the player, from [ngSid](https://github.com/DarkVamp76/ngsid) (DarkVamp76). The STIL is compiled by the HVSC team.
 
 HVSC tunes are copyrighted and are not included; see https://hvsc.c64.org/download/C64Music/DOCUMENTS/HVSC.txt. This is an independent fan project, not affiliated with HVSC or the library authors.
 
@@ -107,7 +114,7 @@ For local testing put `VITE_LASTFM_API_KEY` and `VITE_LASTFM_SIGNER` in `.env.lo
 
 ## SID engines
 
-The default sound comes from libsidplayfp's SIDLite (WebAssembly, GPL-2.0-or-later, `libsidplayfp-wasm`), shown as LITE in the status window. The ENHANCED key in the OPTION hatch switches to reSIDfp (RESID), the emulation closest to the real chip and several times heavier. The choice is remembered. If an engine cannot start, or the sound runs out repeatedly because the device is too slow, the player steps down on its own: RESID to LITE, and LITE to the original jsSID (JS). The status window always shows which engine is playing.
+The default sound comes from libsidplayfp's SIDLite (WebAssembly, GPL-2.0-or-later, `libsidplayfp-wasm`), shown as LITE in the status window. The ENHANCED key in the CONTROL hatch switches to reSIDfp (RESID), the emulation closest to the real chip and several times heavier. The choice is remembered. If an engine cannot start, or the sound runs out repeatedly because the device is too slow, the player steps down on its own: RESID to LITE, and LITE to the original jsSID (JS). The status window always shows which engine is playing.
 
 `?engine=js`, `?engine=sidlite` and `?engine=residfp` force an engine without remembering it, and `?debug` shows a readout of the engine and its load.
 
@@ -115,4 +122,4 @@ The engine renders in a Web Worker (`src/fp-worker.ts`) and streams PCM to a sma
 
 ## Control hatch and video standard
 
-MANUAL, CLICK, ENHANCED and LAST.FM sit under a CONTROL hatch below the speaker. The lid is a flap hinged along its bottom edge: a press lets it fall open against a damper, and a press on its front edge shuts it. It can also be moved by finger, as can the speaker doors (`src/panels.tsx`). The hatch state is remembered. The status window in the title display shows PAL or NTSC from the tune's header (when the header does not say, neither lights and PAL is used) and, on the row below, the SID engine in use: JS, LITE or RESID. The sub-tune counter is hidden when a tune has only one. The display itself is not interactive: sub-tunes are stepped with the SUBTUNE keys in the transport heading (or `[` and `]`).
+MANUAL, NOTES, CLICK, SLEEP, ENHANCED, LEVEL MATCH and LAST.FM sit under a CONTROL hatch below the speaker. The lid is a flap hinged along its bottom edge: a press lets it fall open against a damper, and a press on its front edge shuts it. It can also be moved by finger, as can the speaker doors (`src/panels.tsx`). The hatch state is remembered. The status window in the title display shows PAL or NTSC from the tune's header (when the header does not say, neither lights and PAL is used) and, on the row below, the SID engine in use: JS, LITE or RESID. The sub-tune counter is hidden when a tune has only one. The display itself is not interactive: sub-tunes are stepped with the SUBTUNE keys in the transport heading (or `[` and `]`).

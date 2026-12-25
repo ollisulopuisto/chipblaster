@@ -2,7 +2,9 @@
 // The browser sends { method, params } to POST /sign and gets back { api_key, api_sig }, then calls Last.fm directly.
 // Only three methods are signed, only for allowed origins, and nothing is stored or logged.
 
-const ALLOWED_METHODS = new Set(['auth.getSession', 'track.updateNowPlaying', 'track.scrobble']);
+// The methods that are signed, and the parameters each may carry.
+const TRACK = ['artist', 'track', 'album', 'duration', 'sk'];
+const ALLOWED_METHODS = new Map([['auth.getSession', ['token']], ['track.updateNowPlaying', TRACK], ['track.scrobble', [...TRACK, 'timestamp']]]);
 const MAX_BODY = 4096;
 const MAX_PARAMS = 24;
 const MAX_VALUE = 512;
@@ -45,6 +47,15 @@ export function sign(params, secret) {
   return md5(body + secret);
 }
 
+/**
+ * Last.fm joins names and values without separators, so a value such as "xmethodauth.getMobileSession..." could be read back as
+ * another call with the same signature. A text to be signed may therefore name only one method.
+ */
+export function namesOneMethod(params) {
+  const flat = Object.keys(params).sort().map((k) => k + params[k]).join('');
+  return (flat.match(/method(?=(album|artist|auth|chart|geo|library|tag|track|user)\.)/gi) || []).length === 1;
+}
+
 function corsHeaders(origin) {
   return { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
 }
@@ -74,12 +85,13 @@ export default {
     const signed = { method, api_key: env.LASTFM_API_KEY };
     for (const k of keys) {
       const v = params[k];
-      if (!/^[A-Za-z0-9_\[\]]{1,32}$/.test(k) || k === 'api_key' || k === 'api_sig' || k === 'method') return json({ error: 'bad param name' }, 400, cors);
+      if (!ALLOWED_METHODS.get(method).includes(k)) return json({ error: 'bad param name' }, 400, cors);
       if (typeof v !== 'string' && typeof v !== 'number') return json({ error: 'bad param value' }, 400, cors);
       const s = String(v);
       if (s.length > MAX_VALUE) return json({ error: 'value too long' }, 400, cors);
       signed[k] = s;
     }
+    if (!namesOneMethod(signed)) return json({ error: 'ambiguous params' }, 400, cors);
     return json({ api_key: env.LASTFM_API_KEY, api_sig: sign(signed, env.LASTFM_SECRET) }, 200, cors);
   }
 };

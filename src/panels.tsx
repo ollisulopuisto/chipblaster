@@ -1,5 +1,6 @@
 // The two moving panels of the base plate: the sliding doors in front of the speakers and the drop-down control lid.
 // Both can be tapped, or moved by finger: the panel then follows the finger, and keeps the speed the finger gave it when let go.
+import { splitLine } from './logic';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -131,24 +132,11 @@ function usePanel(root: React.RefObject<HTMLElement | null>, on: boolean, onChan
 }
 
 /** Doors in front of three fixed speakers. Off, they cover the outer pair; on, they meet and cover the middle one. Linked, as if by a cord. */
-// The seam between the doors must run between two letters, so each line is split at the letter gap nearest its middle.
-// Widths are rough (narrow, normal, wide); they only have to pick the right gap.
-const splitLine = (text: string): [string, string] => {
-  const w = Array.from(text, c => /[I1 .]/.test(c) ? .8 : /[MW]/.test(c) ? 1.3 : 1);
-  const half = w.reduce((a, b) => a + b, 0) / 2;
-  let best = 0, off = Infinity, x = 0;
-  for (let i = 1; i < text.length; i++) {
-    x += w[i - 1];
-    if (text[i] !== ' ' && text[i - 1] !== ' ' && Math.abs(x - half) < off) { off = Math.abs(x - half); best = i; }
-  }
-  return [text.slice(0, best), text.slice(best)];
-};
-
-export function SpeakerDoors({ wide, onChange, onLatch, onName, subtitle }: { wide: boolean; onChange: (on: boolean) => void; onLatch: () => void; onName: () => void; subtitle: string }) {
+export function SpeakerDoors({ wide, onChange, onLatch, subtitle }: { wide: boolean; onChange: (on: boolean) => void; onLatch: () => void; subtitle: string }) {
   const root = useRef<HTMLDivElement>(null), left = useRef<HTMLDivElement>(null), right = useRef<HTMLDivElement>(null);
   usePanel(root, wide, onChange, {
     // The travel of a door is exactly its own width.
-    draw: p => { left.current!.style.transform = `translateX(${(p - 1) * 100}%)`; right.current!.style.transform = `translateX(${(1 - p) * 100}%)`; },
+    draw: p => { const rest = p === 0 ? 'off' : p === 1 ? 'on' : ''; if (root.current!.dataset.rest !== rest) root.current!.dataset.rest = rest; left.current!.style.transform = `translateX(${(p - 1) * 100}%)`; right.current!.style.transform = `translateX(${(1 - p) * 100}%)`; },
     force: (_p, v, target) => (target ? 7 : -7) - 1.5 * v,
     bounce: () => 0.16,
     onStop: onLatch
@@ -159,7 +147,7 @@ export function SpeakerDoors({ wide, onChange, onLatch, onName, subtitle }: { wi
   });
   return <div className="speaker-track" aria-hidden="true" ref={root}>{[left, right].map((ref, i) =>
     <div key={i} ref={ref} data-grip className={'speaker-door ' + (i ? 'right' : 'left')} onClick={() => onChange(!wide)}>
-      <div className="door-badge" onClick={e => { if (!wide) return; e.stopPropagation(); onName(); }}><div className="door-print"><b>{splitLine('CHIPBLASTER')[i]}</b><span>{splitLine(subtitle)[i]}</span></div></div>
+      <div className="door-badge"><div className="door-print"><b>{splitLine('CHIPBLASTER')[i]}</b><span>{splitLine(subtitle)[i]}</span></div></div>
     </div>)}</div>;
 }
 
@@ -169,13 +157,14 @@ export function ControlLid({ open, onChange, onLatch, tip }: { open: boolean; on
   const turn = Math.PI / 2;
   // Which sides of the flap the eye can see. Worked out here because Safari draws backface-visibility and clip-path wrongly on this box.
   // Must match .lid-well in style.css: the eye is 2000 px away and `eye` px above the top of the well.
+  // A side that shows takes its visibility from the case, so that it goes away with the panel when the tune browser is open.
   const sides = (p: number) => {
     const [inside, front, edge] = Array.from(flap.current!.children) as HTMLElement[];
     const eye = window.innerWidth <= 700 ? 80 : 350, h = root.current!.offsetHeight;
     const facing = 2000 * Math.cos(p * turn) - (eye + h) * Math.sin(p * turn);
-    front.style.visibility = facing > 0 ? 'visible' : 'hidden';
-    inside.style.visibility = facing < -edge.offsetHeight ? 'visible' : 'hidden';
-    edge.style.visibility = p > 0.015 ? 'visible' : 'hidden';
+    front.style.visibility = facing > 0 ? '' : 'hidden';
+    inside.style.visibility = facing < -edge.offsetHeight ? '' : 'hidden';
+    edge.style.visibility = p > 0.015 ? '' : 'hidden';
   };
   usePanel(root, open, onChange, {
     draw: p => { const f = flap.current!; f.style.transform = `rotateX(${-90 * p}deg)`; f.style.setProperty('--fall', Math.sin(p * turn).toFixed(3)); sides(p); },
@@ -198,4 +187,28 @@ export function ControlLid({ open, onChange, onLatch, tip }: { open: boolean; on
     <button type="button" data-grip className="setup-lid" aria-label="Open control hatch" aria-expanded={open} aria-controls="setup-keys" title={tip} inert={open} onClick={() => onChange(true)}><span>CONTROL</span><i className="lid-shade" /></button>
     <button type="button" data-grip className="setup-tab" aria-label="Close control hatch" aria-expanded={open} aria-controls="setup-keys" title={tip} inert={!open} onClick={() => onChange(false)}><span>CONTROL</span></button>
   </div></div>;
+}
+
+/** A lever with a few fixed places, named on the panel under it. */
+export function SlideSelector<T extends string>({ name, label, tip, value, places, onChange }: {
+  name: string; label: string; tip: string; value: T; places: readonly { value: T; print: string; label: string }[]; onChange: (value: T) => void;
+}) {
+  const at = places.findIndex(place => place.value === value);
+  const move = (e: React.KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const to = clamp(at + step, 0, places.length - 1);
+    onChange(places[to].value);
+    e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')[to].focus();
+  };
+  return <div className="click-selector" role="radiogroup" aria-label={label} title={tip} onKeyDown={move}>
+    <span className="click-selector-name">{name}</span>
+    <div className="click-selector-track" style={{ '--p': at / (places.length - 1) } as React.CSSProperties}>
+      <span className="click-selector-lever" aria-hidden="true" />
+      {places.map(place => <button key={place.value} type="button" role="radio" aria-checked={place.value === value} aria-label={place.label}
+        tabIndex={place.value === value ? 0 : -1} onClick={() => onChange(place.value)} />)}
+    </div>
+    <div className="click-selector-legends" aria-hidden="true">{places.map(place => <span key={place.value}>{place.print}</span>)}</div>
+  </div>;
 }

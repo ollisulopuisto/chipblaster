@@ -187,7 +187,6 @@ export class MechSound {
     let at = t0 + times.search;
     if (count === 0) head(driveStep(c, out, nodes, at, true), at);
     for (let i = 0; i < count; i++) {
-      const track = from + dir * (Math.round(((i + 1) / count) * steps) / 2);
       head(driveStep(c, out, nodes, at, dir > 0), at);
       at += (span / count) * (0.8 + 0.4 * Math.abs(Math.cos((i / count) * Math.PI)));
     }

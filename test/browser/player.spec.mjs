@@ -221,6 +221,8 @@ test('the control hatch opens and closes', async ({ page }) => {
 });
 
 test('the sleep timer fades the last minute, stops the music and goes back to off', async ({ page }) => {
+  // Level match changes the loudness by itself, most of all in the first seconds of a tune.
+  await page.addInitScript(() => localStorage.setItem('chipblaster.leveler', 'off'));
   await page.clock.install();
   await open(page, link(COMMANDO));
   await playKey(page).click();

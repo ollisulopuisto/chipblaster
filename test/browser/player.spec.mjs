@@ -89,6 +89,25 @@ for (const enhanced of [false, true]) test(`a shared tune plays, pauses and stop
   await silent(page);
 });
 
+test('a stop holds while the sound engine is being changed', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('chipblaster-enhanced', 'off'));
+  await open(page, link(COMMANDO));
+  await playKey(page).click();
+  await sounds(page);
+  // The tune is wound on to the same place in the new engine, which takes a while, and then plays on.
+  await expect.poll(async () => Number(await page.getByLabel('Tape position').inputValue())).toBeGreaterThan(2);
+  if (await page.locator('.setup-lid').getAttribute('aria-expanded') !== 'true') await page.locator('.setup-lid').click();
+  const engine = page.locator('.core-key');
+  await engine.click();
+  await plays(page, COMMANDO);
+  await page.evaluate(() => { document.querySelector('.core-key').click(); document.querySelector('[aria-label="Stop immediately"]').click(); });
+  await page.waitForTimeout(2500);
+  await expect(playKey(page)).toHaveClass(/depth-stop/);
+  await silent(page);
+  await playKey(page).click();
+  await plays(page, COMMANDO);
+});
+
 test('the next song key plays the next tune of the catalog, time after time', async ({ page }) => {
   await open(page, link(COMMANDO));
   await playKey(page).click();

@@ -2461,8 +2461,8 @@ export function App() {
       screwRef.current?.setAttribute('data-turn', '');
       id = window.setTimeout(() => {
         screwRef.current?.removeAttribute('data-turn');
-        id = window.setTimeout(turn, 58_500);
-      }, 1500);
+        id = window.setTimeout(turn, 58_200);
+      }, 1800);
     };
     id = window.setTimeout(turn, 20_000);
     return () => window.clearTimeout(id);

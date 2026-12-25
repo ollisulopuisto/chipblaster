@@ -83,14 +83,14 @@ test('catalog lengths become seconds between 1 and 600', () => {
 });
 
 test('the scroller names the tune and its composer, then the message', () => {
-  const idle = { sharePath: null, chipLoaded: false, playing: false, title: 'Your SID goes here', author: 'Press EJECT', customMsg: '' };
+  const idle = { sharePath: null, loaded: false, playing: false, title: 'Your SID goes here', author: 'Press EJECT', customMsg: '' };
   const tune = { ...idle, sharePath: COMMANDO, title: 'Commando', author: 'Rob Hubbard' };
   assert.deepEqual(scrollTexts(idle), { songLine: 'CHIPBLASTER', scrollText: 'CHIPBLASTER   ', vizSeed: 'Your SID goes here|Press EJECT' });
   assert.deepEqual(scrollTexts(tune), { songLine: 'Commando / Rob Hubbard', scrollText: 'Commando / Rob Hubbard   ', vizSeed: COMMANDO });
   assert.equal(scrollTexts({ ...tune, customMsg: 'HELLO' }).scrollText, 'Commando / Rob Hubbard   ***   HELLO   ');
   assert.equal(scrollTexts({ ...tune, author: '' }).songLine, 'Commando');
   assert.equal(scrollTexts({ ...tune, title: 'Decoding header...' }).songLine, 'CHIPBLASTER');
-  assert.equal(scrollTexts({ ...tune, sharePath: null, chipLoaded: true }).songLine, 'Commando / Rob Hubbard', 'a file from the computer has no path');
+  assert.equal(scrollTexts({ ...tune, sharePath: null, loaded: true }).songLine, 'Commando / Rob Hubbard', 'a file from the computer has no path');
 });
 
 test('door lettering splits between two letters near the middle, never beside a space', () => {

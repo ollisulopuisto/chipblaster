@@ -66,6 +66,9 @@ export function partitionQueue<T extends Track>(rows: T[], activeId: string | nu
   return [{ group: 'played' as const, tracks: played }, { group: 'current' as const, tracks: current }, { group: 'upcoming' as const, tracks: upcoming }];
 }
 
+/** The name that a tune's path gives it. */
+export const tuneName = (path: string) => path.split('/').pop()!.replace(/\.sid$/i, '').replace(/_/g, ' ') || path;
+
 /** Whether the song keys have somewhere to go in the catalog. A tune that is not in it (index -1) has no neighbours. */
 export const catalogSkips = (index: number, total: number) => ({ previous: index > 0, next: index >= 0 && index < total - 1 });
 
@@ -76,8 +79,8 @@ export function parseLength(entry: string | undefined): number | null {
 }
 
 /** What the picture tube scrolls, and the text its patterns grow from. */
-export function scrollTexts(s: { sharePath: string | null; chipLoaded: boolean; playing: boolean; title: string; author: string; customMsg: string }) {
-  const songLine = (s.sharePath || s.chipLoaded || s.playing) && s.title && !/^Decoding/i.test(s.title) ? s.title + (s.author ? ' / ' + s.author : '') : 'CHIPBLASTER';
+export function scrollTexts(s: { sharePath: string | null; loaded: boolean; playing: boolean; title: string; author: string; customMsg: string }) {
+  const songLine = (s.sharePath || s.loaded || s.playing) && s.title && !/^Decoding/i.test(s.title) ? s.title + (s.author ? ' / ' + s.author : '') : 'CHIPBLASTER';
   return { songLine, scrollText: songLine + (s.customMsg ? '   ***   ' + s.customMsg : '') + '   ', vizSeed: s.sharePath || s.title + '|' + s.author };
 }
 

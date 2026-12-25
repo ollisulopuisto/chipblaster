@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 type Meter = { engineName?: string; load?: number; peak?: number; capacity?: { avg: number; peak: number } | null; fp?: boolean; audioContext?: { sampleRate: number; baseLatency?: number } };
 

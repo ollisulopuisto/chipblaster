@@ -7,7 +7,7 @@ import { pickSid, writtenFor } from './stil';
 import { Leveler } from './leveler';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Closing, FileCard, useLocalState } from './file-shim';
+import { FileCard, useLocalState } from './file-shim';
 // @ts-ignore vendored original JS SID emulation from Hermit
 import JsSID from './vendor/hermit-jsSID.js';
 import {
@@ -21,6 +21,7 @@ import {
   scrollTexts,
   selectQueueTrack,
   splitFolder,
+  tuneName,
 } from './logic';
 import './style.css';
 import { createSpace } from './space';
@@ -28,7 +29,6 @@ import { WorkletPlayer } from './worklet-player';
 import { FpPlayer, type FpEngine } from './fp-player';
 import { LoadMeter } from './load-meter';
 type SidEngineChoice = 'js' | FpEngine;
-const ENGINE_ORDER: SidEngineChoice[] = ['js', 'sidlite', 'residfp'];
 const initialEnhanced = (): boolean => {
   try {
     return localStorage.getItem('chipblaster-enhanced') === 'on' || localStorage.getItem('chipblaster-engine') === 'residfp';
@@ -85,34 +85,30 @@ import {
   C64_SCREEN_ROWS,
 } from './c64-viz';
 
-type QueueTrack = { id: string; kind: ChipSource; name: string; path?: string; file?: File; generated?: boolean };
-type QueueBanks = Record<ChipSource, QueueTrack[]>;
-const emptyQueue = (): QueueBanks => ({ SID: [], NES: [], GB: [], VGM: [], AY: [] });
+type QueueTrack = { id: string; name: string; path: string; generated?: boolean };
 const QUEUE_KEY = 'chipblaster-playlist-v1';
-const loadSavedQueue = (): { banks: QueueBanks; played: string[] } => {
-  const banks = emptyQueue();
+const loadSavedQueue = (): { queue: QueueTrack[]; played: string[] } => {
+  let queue: QueueTrack[] = [];
   let played: string[] = [];
   try {
     const raw = JSON.parse(localStorage.getItem(QUEUE_KEY) || 'null');
     if (raw && Array.isArray(raw.sid)) {
-      banks.SID = raw.sid
+      queue = raw.sid
         .filter((t: any) => t && typeof t.id === 'string' && typeof t.path === 'string' && typeof t.name === 'string')
-        .map((t: any) => ({ kind: 'SID' as const, id: t.id, path: t.path, name: t.name, ...(t.generated ? { generated: true } : {}) }));
-      const ids = new Set(banks.SID.map(t => t.id));
+        .map((t: any) => ({ id: t.id, path: t.path, name: t.name, ...(t.generated ? { generated: true } : {}) }));
+      const ids = new Set(queue.map(t => t.id));
       played = Array.isArray(raw.played) ? raw.played.filter((i: any) => ids.has(i)) : [];
     }
   } catch {}
-  return { banks, played };
+  return { queue, played };
 };
 const savedQueue = loadSavedQueue();
-type ChipChannels = { names: string[]; levels: Uint8Array[]; step: number; sampleRate: number };
 type SIDModel = 6581 | 8580;
 type SecondSIDModel = 0 | SIDModel;
 type Player = {
   getSIDCount: () => number;
   setVoice?: (index: number, on: boolean) => void;
   setSIDModels: (first: SIDModel, second: SecondSIDModel) => void;
-  chipChannels?: ChipChannels;
   analyser: AnalyserNode;
   audioContext: AudioContext;
   outputGain?: GainNode;
@@ -137,9 +133,6 @@ type Player = {
   seek?: (seconds: number, progress?: (t: number) => void) => Promise<void>;
   getplaytime: () => number;
 };
-type ChipSource = 'SID' | 'NES' | 'GB' | 'VGM' | 'AY';
-const chipTypes: Record<ChipSource, string[]> = { SID: ['sid'], NES: ['nsf'], GB: ['gbs'], VGM: ['vgm'], AY: ['ay'] };
-const sourceColors: Record<ChipSource, string> = { SID: '#e5ab59', NES: '#d94844', GB: '#9aa751', VGM: '#4c86b9', AY: '#bc75aa' };
 const HVSC_BASE = 'https://ftp.modland.com/pub/modules/HVSC/';
 /** How many of the coming tunes are fetched into the local cache while one plays. */
 const PREFETCH_AHEAD = 25;
@@ -693,7 +686,7 @@ function TapeCounter({ seconds, title }: { seconds: number; title: string }) {
 function WaveApertures({ first, second, dual = false }: { first: number; second: number; dual?: boolean }) {
   return (
     <span className={'wave-apertures' + (dual ? ' dual' : '')}>
-      {waveShapes.map(([bit, name, points]) => {
+      {waveShapes.map(([bit, , points]) => {
         const a = !!(first & bit),
           b = !!(second & bit);
         return (
@@ -846,7 +839,6 @@ function VUMeter({
   player,
   active,
   side,
-  chipSource,
   position,
   label,
   master,
@@ -859,7 +851,6 @@ function VUMeter({
   player: Player | null;
   active: boolean;
   side: number;
-  chipSource: ChipSource;
   position: number;
   label: string;
   master: boolean;
@@ -870,22 +861,22 @@ function VUMeter({
   onToggle?: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const st = useRef({ player, active, side, chipSource, position, label, master, sidCount, sidSecondary, on });
-  st.current = { player, active, side, chipSource, position, label, master, sidCount, sidSecondary, on };
+  const st = useRef({ player, active, side, position, label, master, sidCount, sidSecondary, on });
+  st.current = { player, active, side, position, label, master, sidCount, sidSecondary, on };
   const calibrationAt = useRef(performance.now());
   useEffect(() => {
     calibrationAt.current = performance.now();
   }, [calibrationTick]);
   const [waves, setWaves] = useState([0, 0]);
   useEffect(() => {
-    if (chipSource !== 'SID' || master) return;
+    if (master) return;
     const id = setInterval(() => {
       const a = player?.voiceWaveforms?.[side] || 0,
         b = player?.voiceWaveforms?.[side + 3] || 0;
       setWaves(prev => (prev[0] === a && prev[1] === b ? prev : [a, b]));
     }, 100);
     return () => clearInterval(id);
-  }, [player, side, chipSource, master]);
+  }, [player, side, master]);
   useEffect(() => {
     const canvas = ref.current!;
     const ctx = canvas.getContext('2d');
@@ -1061,7 +1052,7 @@ function VUMeter({
       let db = 0;
       if (s.player && s.active) {
         let rms = s.player.voiceLevels?.[s.side] || 0;
-        if (s.chipSource === 'SID' && s.master && s.player.masterAnalyser) {
+        if (s.master && s.player.masterAnalyser) {
           if (sampleBuffer.length !== s.player.masterAnalyser.fftSize) sampleBuffer = new Float32Array(s.player.masterAnalyser.fftSize);
           const samples = sampleBuffer;
           s.player.masterAnalyser.getFloatTimeDomainData(samples);
@@ -1075,28 +1066,10 @@ function VUMeter({
           canvas.dataset.outputPeak = peak.toFixed(2);
           rms = Math.sqrt(sum / samples.length);
         }
-        if (s.chipSource !== 'SID' && s.player.chipChannels) {
-          const channel = s.player.chipChannels;
-          const at = Math.min(channel.levels[0]?.length - 1 || 0, Math.max(0, Math.floor((s.position * channel.sampleRate) / channel.step)));
-          rms = s.master ? 0 : (channel.levels[s.side]?.[at] || 0) / 255;
-          if (s.master) {
-            const bins = new Uint8Array(s.player.analyser.frequencyBinCount);
-            s.player.analyser.getByteFrequencyData(bins);
-            rms = (bins.reduce((a, b) => a + b, 0) / bins.length / 255) * 0.48;
-          }
-        } else if (s.chipSource !== 'SID') {
-          const bins = new Uint8Array(s.player.analyser.frequencyBinCount);
-          s.player.analyser.getByteFrequencyData(bins);
-          const lo = [2, 14, 55, 2][s.side],
-            hi = [14, 55, 180, 180][s.side];
-          let sum = 0;
-          for (let k = lo; k < hi; k++) sum += bins[k];
-          rms = (sum / (hi - lo) / 255) * 0.48;
-        }
         db = Math.min(1.12, rms * (s.master ? 1.65 : 2.3) * 1.43 * cal);
       }
       let db2 = 0; // The second needle is part of the meter: it always rests beside the first, faint, and only comes to life on a two-SID tune.
-      const showSecond = s.chipSource === 'SID' && !s.master,
+      const showSecond = !s.master,
         hasSecond = showSecond && s.sidCount >= 2 && s.sidSecondary !== 0;
       if (hasSecond && s.player && s.active) {
         const rms2 = s.player.voiceLevels?.[s.side + 4] || 0;
@@ -1246,7 +1219,7 @@ function VUMeter({
     const stop = everyPictureFrame(now => draw(now));
     return stop;
   }, []);
-  const second = chipSource === 'SID' && !master && sidCount >= 2;
+  const second = !master && sidCount >= 2;
   return (
     <div
       className="vu-unit"
@@ -1256,7 +1229,7 @@ function VUMeter({
         className={`vu-face${on ? '' : ' is-muted'}`}
         title={onToggle ? `${label} ${on ? 'ON' : 'OFF'}: click to ${on ? 'mute' : 'unmute'}` : undefined}
       >
-        <canvas ref={ref} className="vu" aria-label={`${chipSource} ${label} VU meter`} />
+        <canvas ref={ref} className="vu" aria-label={`SID ${label} VU meter`} />
       </div>
       <div className="vu-strip">
         <span
@@ -1265,20 +1238,14 @@ function VUMeter({
           aria-label={
             master
               ? 'Master output'
-              : chipSource === 'SID'
-                ? second
-                  ? `Voice ${side + 1}: SID 1 ${waveformName(waves[0])}; SID 2 ${sidSecondary === 0 ? 'off' : waveformName(waves[1])}`
-                  : `Voice ${side + 1} waveform: ${waveformName(waves[0])}`
-                : `${chipSource} ${label} channel level`
+              : second
+                ? `Voice ${side + 1}: SID 1 ${waveformName(waves[0])}; SID 2 ${sidSecondary === 0 ? 'off' : waveformName(waves[1])}`
+                : `Voice ${side + 1} waveform: ${waveformName(waves[0])}`
           }
         >
           {master ? (
             <span className="output-label">
               <SegmentText text="OUTPUT" />
-            </span>
-          ) : chipSource !== 'SID' ? (
-            <span className="output-label">
-              <SegmentText text={label} />
             </span>
           ) : (
             <WaveApertures first={on ? waves[0] : 0} second={on && second && sidSecondary !== 0 ? waves[1] : 0} dual={second && sidSecondary !== 0} />
@@ -1790,10 +1757,8 @@ export function App() {
     [fileOver, setFileOver] = useState(false),
     [manualClosing, setManualClosing] = useState(false),
     [ejectClosing, setEjectClosing] = useState(false),
-    [powered, setPowered] = useState(true),
     [position, setPosition] = useState(0),
     [seeking, setSeeking] = useState(false),
-    [scrubbing, setScrubbing] = useState(false),
     [title, setTitle] = useState('Your SID goes here'),
     [author, setAuthor] = useState('Press EJECT and choose a tune'),
     [subtunes, setSubtunes] = useState(1),
@@ -1801,7 +1766,6 @@ export function App() {
     [playing, setPlaying] = useState(false),
     [preset, setPreset] = useState(0),
     [error, setError] = useState(''),
-    [drag, setDrag] = useState(false),
     [query, setQuery] = useState(''),
     [folder, setFolder] = useState(''),
     [category, setCategory] = useState('MUSICIANS'),
@@ -1839,7 +1803,6 @@ export function App() {
     setBasicEdit(null);
   };
   const [calibrationTick, setCalibrationTick] = useState(0);
-  const [chipSource, setChipSource] = useState<ChipSource>('SID');
   const [sidPrimary, setSidPrimary] = useState<SIDModel>(6581);
   const [sidSecondary, setSidSecondary] = useState<SecondSIDModel>(6581);
   const [sidCount, setSidCount] = useState(0);
@@ -1858,9 +1821,6 @@ export function App() {
     });
   }, [voiceOn, player]);
   const [shelfOpen, setShelfOpen] = useState(() => readSharedParams().shelf === 'open');
-  const [chipChannels, setChipChannels] = useState<ChipChannels | null>(null);
-  const sourcePointer = useRef<{ id: number; x: number; y: number; index: number; moved: boolean } | null>(null);
-  const sourceClickSuppress = useRef(false);
   const [eqBands, setEqBands] = useState([
     { gain: 0, freq: 120, q: 0.8 },
     { gain: 0, freq: 1000, q: 1 },
@@ -1869,7 +1829,6 @@ export function App() {
   const [peqBand, setPeqBand] = useState<number | null>(null);
   const [peqEnabled, setPeqEnabled] = useState([false, false, false]);
   const eqNodes = useRef<BiquadFilterNode[]>([]);
-  const eqTimer = useRef<number | null>(null);
   const [volume, setVolume] = useState(75);
   const [wideOn, setWideOn] = useState(true);
   const [jp, setJp] = useState(() => {
@@ -1910,7 +1869,7 @@ export function App() {
   const [crtLit, setCrtLit] = useState(false),
     [crtPhase, setCrtPhase] = useState<'on' | 'off' | null>(null);
   crtLitRef.current = crtLit;
-  const crtWant = unfolded && powered,
+  const crtWant = unfolded,
     screenOn = crtLit;
   // CRT warm-up and shut-down. Switching on waits for the screen to rise; switching off finishes before the screen retracts (the CSS delays the retraction by the same CRT_OFF_MS).
   useEffect(() => {
@@ -1942,13 +1901,10 @@ export function App() {
   const spaceAmount = wideOn ? WIDE_AMOUNT : 0;
   const spaceNode = useRef<ReturnType<typeof createSpace> | null>(null);
   const [transportMode, setTransportMode] = useState<'play' | 'pause' | 'stop'>('stop');
-  const [queueBanks, setQueueBanks] = useState<QueueBanks>(() => savedQueue.banks);
-  const [queuePosition, setQueuePosition] = useState<Record<ChipSource, number>>({ SID: -1, NES: -1, GB: -1, VGM: -1, AY: -1 });
+  const [queue, setQueue] = useState<QueueTrack[]>(() => savedQueue.queue);
   const [activeQueueId, setActiveQueueId] = useState<string | null>(null);
   const activeQueueIdRef = useRef<string | null>(null);
   activeQueueIdRef.current = activeQueueId;
-  const queueFileSelectionRef = useRef({ key: '', time: 0 });
-  const queueBatchFileRef = useRef<Set<string>>(new Set());
   const [defaultQueueSeconds, setDefaultQueueSeconds] = useState(180);
   const [radioEnabled, setRadioEnabled] = useState(false);
   const [radioStatus, setRadioStatus] = useState('OFF');
@@ -2022,24 +1978,7 @@ export function App() {
       placeSyncRef.current = null;
       window.removeEventListener('resize', place);
     };
-  }, [ejected]); // On wide screens the browser opens in place; bring it fully into the window so its list and footer keys are reachable.
-  const keepBrowserInView = () => {
-    if (window.innerWidth <= 700) return;
-    window.requestAnimationFrame(() =>
-      window.requestAnimationFrame(() => {
-        const panel = document.querySelector<HTMLElement>('.flip-stage .flip-back'),
-          parent = panel?.offsetParent as HTMLElement | null;
-        if (!panel || !parent) return; // offset geometry ignores the flip transform that is still running
-        const top = parent.getBoundingClientRect().top + panel.offsetTop,
-          bottom = top + panel.offsetHeight;
-        if (top < 0 || bottom > window.innerHeight)
-          window.scrollTo({
-            top: Math.max(0, window.scrollY + top - 8),
-            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-          });
-      }),
-    );
-  };
+  }, [ejected]);
   const ejectTimer = useRef<number | null>(null);
   const closeEject = () => {
     if (ejectTimer.current !== null) return;
@@ -2086,26 +2025,13 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   useEffect(() => {
-    if (chipRef.current) chipRef.current.gain.gain.value = volume / 100;
     if (playerRef.current?.outputGain) playerRef.current.outputGain.gain.value = volume / 100;
   }, [volume]);
-  const chipRef = useRef<{
-    context: AudioContext;
-    input: AnalyserNode;
-    analyser: AnalyserNode;
-    gain: GainNode;
-    buffer: AudioBuffer;
-    node: AudioBufferSourceNode | null;
-    offset: number;
-    started: number;
-    duration: number;
-    filename: string;
-  } | null>(null);
-  const chipJobRef = useRef(0);
-  const [chipLoaded, setChipLoaded] = useState(false);
   const [favorites, setFavorites, favoriteStore] = useLocalState<string[]>('sid-favorites.v1', []);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [loaderPage, setLoaderPage] = useState(0);
+  /** Counts the tunes loaded since the page opened. */
+  const [tuneSerial, setTuneSerial] = useState(0);
   const [selectedBrowseTune, setSelectedBrowseTune] = useState<string | null>(null);
   const [selQueueId, setSelQueueId] = useState<string | null>(null);
   const [randomPickedPath, setRandomPickedPath] = useState<string | null>(null);
@@ -2117,7 +2043,7 @@ export function App() {
         localStorage.setItem(
           QUEUE_KEY,
           JSON.stringify({
-            sid: queueBanks.SID.filter(t => t.path && !t.file).map(t => ({
+            sid: queue.map(t => ({
               id: t.id,
               path: t.path,
               name: t.name,
@@ -2129,10 +2055,9 @@ export function App() {
       } catch {}
     }, 400);
     return () => window.clearTimeout(id);
-  }, [queueBanks.SID, playedIds]);
+  }, [queue, playedIds]);
   const browserAutoPlayRef = useRef(false);
   const lastTuneTapRef = useRef<{ path: string; at: number }>({ path: '', at: 0 });
-  const foldTouchedRef = useRef(false);
   const spoolTimerRef = useRef<number | null>(null);
   const cueTimerRef = useRef<number | null>(null);
   const cueDirectionRef = useRef(0);
@@ -2141,7 +2066,6 @@ export function App() {
   const cuePositionRef = useRef(0);
   const scrubActiveRef = useRef(false);
   const scrubTimerRef = useRef<number | null>(null);
-  const powerRef = useRef(true);
   const seekTokenRef = useRef(0);
   const positionRef = useRef(0);
   const wasPlayingRef = useRef(false);
@@ -2216,12 +2140,12 @@ export function App() {
     document.title = 'CHIPBLASTER';
   }, []);
   useEffect(() => {
-    const multi = chipSource === 'SID' && sidCount >= 2 && sidSecondary !== 0;
+    const multi = sidCount >= 2 && sidSecondary !== 0;
     const worklet = playerRef.current as unknown as { setChipSpread?: (v: number) => void } | null;
-    const inWorklet = chipSource === 'SID' && !!worklet?.setChipSpread;
-    spaceNode.current?.setAmount(chipSource === 'SID' && !multi && !inWorklet ? spaceAmount : 0);
+    const inWorklet = !!worklet?.setChipSpread;
+    spaceNode.current?.setAmount(!multi && !inWorklet ? spaceAmount : 0);
     worklet?.setChipSpread?.(inWorklet ? spaceAmount / 100 : 0);
-  }, [spaceAmount, sidCount, sidSecondary, chipSource, player]);
+  }, [spaceAmount, sidCount, sidSecondary, player]);
   const ejectSunkRef = useRef(false);
   useEffect(() => {
     const shell = document.querySelector<HTMLElement>('.c64-shell');
@@ -2298,49 +2222,28 @@ export function App() {
   );
   useEffect(() => {
     if (radioEnabled || !playing || !activeQueueId || queueEndRef.current) return;
-    const bank = queueBanks[chipSource],
+    const bank = queue,
       track = bank.find(t => t.id === activeQueueId);
     if (!track) return;
     let end = defaultQueueSeconds;
-    if (track.kind === 'SID' && track.path) {
-      const raw = metadata.lengths[track.path]?.[subtune];
-      const match = raw?.match(/^(\d+):(\d+)/);
-      if (match) end = Number(match[1]) * 60 + Number(match[2]);
-    }
+    const match = metadata.lengths[track.path]?.[subtune]?.match(/^(\d+):(\d+)/);
+    if (match) end = Number(match[1]) * 60 + Number(match[2]);
     end = autoEnd(end);
     if (position >= Math.max(1, end - 0.15)) {
       queueEndRef.current = true;
       queueAdvanceRef.current();
     }
-  }, [position, playing, radioEnabled, activeQueueId, queueBanks, queuePosition, chipSource, defaultQueueSeconds, subtune]);
+  }, [position, playing, radioEnabled, activeQueueId, queue, defaultQueueSeconds, subtune]);
   useEffect(
     () => () => {
       playerRef.current?.pause();
-      const chip = chipRef.current;
-      if (chip) {
-        chip.node?.stop();
-        void chip.context.close();
-      }
     },
     [],
   );
-  useEffect(() => {
-    foldTouchedRef.current = true;
-    const sync = () => {
-      if (!foldTouchedRef.current) setUnfolded(window.innerWidth > 700);
-    };
-    window.addEventListener('resize', sync);
-    sync();
-    return () => window.removeEventListener('resize', sync);
-  }, []);
   const foldClickTimer = useRef<number | null>(null);
   const riseRef = useRef({ r: 1, v: 0, raf: 0, wait: 0 });
   const holdRiseRef = useRef(false);
-  const vizCap = (v: number) => {
-    (window as unknown as { __vizCap?: number }).__vizCap = v;
-  };
   const settleRise = (shell: HTMLElement, target: number) => {
-    vizCap(1);
     setRise(shell, null);
     if (target === 0 && holdRiseRef.current) shell.style.setProperty('--rise', '0');
     else shell.style.removeProperty('--rise');
@@ -2365,7 +2268,6 @@ export function App() {
       k = 180;
       c = 27;
     }
-    vizCap(0.6);
     setRise(shell, st.r);
     neckSyncRef.current?.();
     st.v += kick;
@@ -2480,7 +2382,6 @@ export function App() {
     };
   }, []);
   const toggleFold = () => {
-    foldTouchedRef.current = true;
     if (foldClickTimer.current !== null) window.clearTimeout(foldClickTimer.current);
     mech.ensure();
     const next = unfolded ? 'closing' : 'opening';
@@ -2509,8 +2410,8 @@ export function App() {
       last = performance.now();
     const update = () => {
       let levels = [0, 0, 0];
-      const p = chipRef.current || playerRef.current;
-      if (p && powerRef.current && ((p as any).context?.state === 'running' || (p as Player).audioContext?.state === 'running')) {
+      const p = playerRef.current;
+      if (p && ((p as any).context?.state === 'running' || (p as Player).audioContext?.state === 'running')) {
         const analyser = p.analyser;
         analyser.getByteFrequencyData(bars);
         const nyquist = analyser.context.sampleRate / 2;
@@ -2555,11 +2456,8 @@ export function App() {
   }, []);
   useEffect(() => {
     const id = setInterval(() => {
-      if (powerRef.current && !scrubActiveRef.current && cueDirectionRef.current !== -1 && !wheelStartRef.current && seekTokenRef.current >= 0) {
-        const chip = chipRef.current;
-        const t = chip
-          ? Math.min(chip.duration, chip.offset + (chip.node ? chip.context.currentTime - chip.started : 0))
-          : playerRef.current?.getplaytime() || 0;
+      if (!scrubActiveRef.current && cueDirectionRef.current !== -1 && !wheelStartRef.current && seekTokenRef.current >= 0) {
+        const t = playerRef.current?.getplaytime() || 0;
         positionRef.current = t;
         setPosition(t);
       }
@@ -2612,7 +2510,7 @@ export function App() {
       return;
     }
     void openOnline(tune).then(ok => {
-      if (!ok && powerRef.current) offerSearch(tune);
+      if (!ok) offerSearch(tune);
     });
   }, [catalogReady]);
   const attachEQ = (context: AudioContext, input: AnalyserNode, output: AudioNode) => {
@@ -2647,55 +2545,6 @@ export function App() {
   }, [eqBands, peqEnabled]);
   const updateEQ = (i: number, patch: Partial<{ gain: number; freq: number; q: number }>) =>
     setEqBands(bands => bands.map((band, j) => (j === i ? { ...band, ...patch } : band)));
-  const haltChip = () => {
-    const chip = chipRef.current;
-    if (chip?.node) {
-      try {
-        chip.node.stop();
-      } catch {}
-      chip.node.disconnect();
-      chip.offset = Math.min(chip.duration, chip.offset + chip.context.currentTime - chip.started);
-      chip.node = null;
-    }
-    setPlaying(false);
-  };
-  const playChip = async () => {
-    const chip = chipRef.current;
-    if (!chip) return;
-    await chip.context.resume();
-    if (chip.offset >= chip.duration) chip.offset = 0;
-    const node = chip.context.createBufferSource();
-    node.buffer = chip.buffer;
-    node.connect(chip.input);
-    node.onended = () => {
-      if (chip.node === node) {
-        chip.node = null;
-        chip.offset = chip.duration;
-        setPlaying(false);
-        setTransportMode('stop');
-        if (activeQueueIdRef.current) queueAdvanceRef.current();
-      }
-    };
-    chip.node = node;
-    chip.started = chip.context.currentTime;
-    node.start(0, chip.offset);
-    setPlaying(true);
-  };
-  const openLocal = async (blob: Blob, name: string) => {
-    stopRadio();
-    if (!powerRef.current) {
-      setError('Turn on the player first.');
-      return false;
-    }
-    const ext = name.toLowerCase().split('.').pop() || '';
-    const kind = (Object.keys(chipTypes) as ChipSource[]).find(k => chipTypes[k].includes(ext));
-    if (!kind) {
-      setError('Supported files: SID.');
-      return false;
-    }
-    setChipSource(kind);
-    return open(blob, name);
-  };
   useEffect(() => {
     levelRef.current?.reset(sharePath ? sharePath + '#' + subtune : null);
   }, [sharePath, subtune, title, player]);
@@ -2754,18 +2603,10 @@ export function App() {
   const open = async (blob: Blob, name: string, origin = 'Your file') => {
     setTransportMode('stop');
     try {
-      if (chipRef.current) {
-        haltChip();
-        await chipRef.current.context.close();
-        chipRef.current = null;
-        setChipLoaded(false);
-      }
-      setChipSource('SID');
       seekTokenRef.current++;
       setSeeking(false);
       positionRef.current = 0;
       setPosition(0);
-      if (!powerRef.current) return false;
       const p = ensurePlayer();
       playerRef.current?.pause();
       setPlaying(false);
@@ -2848,7 +2689,7 @@ export function App() {
     playerRef.current = null;
     setPlayer(null);
     setPlaying(false);
-    if (!bytes || chipSource !== 'SID' || !powerRef.current) return;
+    if (!bytes) return;
     const ok = await open(new Blob([bytes as BlobPart]), name + '.sid', source || 'Your file');
     const p = playerRef.current as unknown as Player | null;
     if (!ok || !p) return;
@@ -2882,22 +2723,15 @@ export function App() {
     void changeEngine(next ? 'residfp' : 'sidlite');
   };
   const recordPlayedPath = (path: string) => {
-    const bank = queueBanks.SID;
-    let track = bank.find(t => t.path === path);
+    let track = queue.find(t => t.path === path);
     if (!track) {
       track = {
-        kind: 'SID',
-        name:
-          path
-            .split('/')
-            .pop()
-            ?.replace(/\.sid$/i, '')
-            .replace(/_/g, ' ') || path,
+        name: tuneName(path),
         path,
         id: globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random(),
       };
       const item = track;
-      setQueueBanks(current => (current.SID.some(t => t.path === path) ? current : { ...current, SID: [item, ...current.SID] }));
+      setQueue(current => (current.some(t => t.path === path) ? current : [item, ...current]));
     }
     const id = track.id;
     if (!playedIdsRef.current.includes(id)) {
@@ -2940,18 +2774,10 @@ export function App() {
     await Promise.all([worker(), worker(), worker()]);
   };
   const openOnline = async (path: string): Promise<boolean> => {
-    if (!powerRef.current) return false;
     setLoadingOnline(true);
     setError('');
     setSharePath(null);
     setShareUrl('');
-    if (chipRef.current) {
-      haltChip();
-      await chipRef.current.context.close();
-      chipRef.current = null;
-      setChipLoaded(false);
-    }
-    setChipSource('SID');
     const p = ensurePlayer();
     p.audioContext.resume().catch(() => {});
     try {
@@ -2971,7 +2797,6 @@ export function App() {
       clearTimeout(timer);
       if (!response.ok) throw Error('The mirror returned ' + response.status + ' for this tune.');
       const blob = await response.blob();
-      if (!powerRef.current) return false;
       if (blob.size < 124 || blob.size > 1024 * 1024) throw Error('The mirror did not return a valid SID file.');
       const loaded = await open(blob, path.split('/').pop() || 'tune.sid', fromCache ? 'HVSC / ' + path + ' (local cache)' : 'HVSC / ' + path);
       if (loaded) {
@@ -2994,7 +2819,7 @@ export function App() {
       );
       return false;
     } finally {
-      if (powerRef.current) setLoadingOnline(false);
+      setLoadingOnline(false);
     }
   };
   const playFromBrowse = async (path: string) => {
@@ -3016,45 +2841,24 @@ export function App() {
     } else browserAutoPlayRef.current = false;
   };
   const addAllToQueue = (paths: string[]) => {
-    setQueueBanks(current => {
-      const bank = current.SID;
-      const known = new Set(bank.map(t => t.path).filter(Boolean));
+    setQueue(current => {
+      const known = new Set(current.map(t => t.path));
       const fresh: QueueTrack[] = [];
       for (const path of paths) {
         if (known.has(path)) continue;
         known.add(path);
         fresh.push({
-          kind: 'SID',
-          name:
-            path
-              .split('/')
-              .pop()
-              ?.replace(/\.sid$/i, '')
-              .replace(/_/g, ' ') || path,
+          name: tuneName(path),
           path,
           id: globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random(),
-        } as QueueTrack);
+        });
       }
-      return fresh.length ? { ...current, SID: [...fresh, ...bank] } : current;
+      return fresh.length ? [...fresh, ...current] : current;
     });
   };
   const addToQueue = (track: Omit<QueueTrack, 'id'>) => {
     const entry = { ...track, id: globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random() };
-    setQueueBanks(current => {
-      const bank = current[track.kind];
-      if (
-        bank.some(
-          existing =>
-            (existing.path && existing.path === track.path) ||
-            (existing.file &&
-              track.file &&
-              existing.file.name.replace(/^\d+-/, '') === track.file.name.replace(/^\d+-/, '') &&
-              existing.file.size === track.file.size),
-        )
-      )
-        return current;
-      return { ...current, [track.kind]: [entry, ...bank] };
-    });
+    setQueue(current => (current.some(t => t.path === track.path) ? current : [entry, ...current]));
     return entry;
   };
   // A SID file dropped anywhere on the page plays at once. Other drags, such as text, are left alone.
@@ -3065,15 +2869,12 @@ export function App() {
       setError('Drop a .sid file to play it.');
       return;
     }
-    if (!powerRef.current) {
-      setError('Turn on the player first.');
-      return;
-    }
     setSharePath(null);
     activeQueueIdRef.current = null;
     setActiveQueueId(null);
     browserAutoPlayRef.current = true;
-    if (!(await openLocal(file, file.name))) browserAutoPlayRef.current = false;
+    stopRadio();
+    if (!(await open(file, file.name))) browserAutoPlayRef.current = false;
   };
   useEffect(() => {
     const holds = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
@@ -3101,63 +2902,37 @@ export function App() {
       window.removeEventListener('drop', drop);
     };
   }, []);
-  const playQueued = async (kind: ChipSource, index: number) => {
+  const playQueued = async (index: number) => {
     stopRadio();
-    const track = queueBanks[kind][index];
+    const track = queue[index];
     if (!track || queueBusyRef.current) return;
     queueBusyRef.current = true;
     queueEndRef.current = false;
     queueAutoPlayRef.current = false;
     activeQueueIdRef.current = track.id;
     setActiveQueueId(track.id);
-    setQueuePosition(current => ({ ...current, [kind]: index }));
     try {
-      let loaded = false;
-      if (track.path) {
-        queueAutoPlayRef.current = true;
-        loaded = await openOnline(track.path);
-      } else if (track.file) {
-        loaded = await openLocal(track.file, track.name);
-        if (loaded) {
-          if (!playedIdsRef.current.includes(track.id)) {
-            playedIdsRef.current = [track.id, ...playedIdsRef.current];
-            setPlayedIds(playedIdsRef.current);
-          }
-          if (chipRef.current) await playChip();
-          else {
-            const p = playerRef.current;
-            if (p) {
-              await p.audioContext.resume();
-              p.tapeRate = 1;
-              p.playcont();
-              setPlaying(true);
-            }
-          }
-          setTransportMode('play');
-        }
-      }
+      queueAutoPlayRef.current = true;
+      const loaded = await openOnline(track.path);
       if (!loaded) {
         queueAutoPlayRef.current = false;
         queueBusyRef.current = false;
         activeQueueIdRef.current = null;
         setActiveQueueId(null);
-        setQueuePosition(current => ({ ...current, [kind]: -1 }));
-      } else if (track.path) {
+      } else
         window.setTimeout(() => {
           queueBusyRef.current = false;
         }, 1000);
-      } else queueBusyRef.current = false;
     } catch (e) {
       queueAutoPlayRef.current = false;
       queueBusyRef.current = false;
       activeQueueIdRef.current = null;
       setActiveQueueId(null);
-      setQueuePosition(current => ({ ...current, [kind]: -1 }));
       setError('Queue could not play: ' + (e instanceof Error ? e.message : String(e)));
     }
   };
   const advanceQueue = () => {
-    const bank = queueBanks[chipSource];
+    const bank = queue;
     if (!bank.length) return;
     const next = bank.findIndex(t => t.id !== activeQueueIdRef.current && !playedIdsRef.current.includes(t.id));
     if (next < 0) {
@@ -3166,31 +2941,21 @@ export function App() {
       queueEndRef.current = false;
       return;
     }
-    void playQueued(chipSource, next);
+    void playQueued(next);
   };
   queueAdvanceRef.current = advanceQueue;
-  const removeQueued = (kind: ChipSource, index: number) => {
-    const removed = queueBanks[kind][index];
+  const removeQueued = (index: number) => {
+    const removed = queue[index];
     if (removed?.id === activeQueueId) {
       stop();
       setActiveQueueId(null);
     }
-    setQueueBanks(current => ({ ...current, [kind]: current[kind].filter((_, i) => i !== index) }));
-    setQueuePosition(current => ({
-      ...current,
-      [kind]:
-        activeQueueId === removed?.id
-          ? -1
-          : Math.max(
-              -1,
-              queueBanks[kind].filter((t, i) => i !== index).findIndex(t => t.id === activeQueueId),
-            ),
-    }));
+    setQueue(current => current.filter((_, i) => i !== index));
   };
-  // Optimization: memoize songLine, scrollText, and vizSeed to prevent regex evaluation and string concatenation on every 250ms playback re-render (~57x faster)
-  const { songLine, scrollText, vizSeed } = React.useMemo(
-    () => scrollTexts({ sharePath, chipLoaded, playing, title, author, customMsg }),
-    [sharePath, chipLoaded, playing, title, author, customMsg],
+  // This component is drawn again four times a second while a tune plays, so everything that walks the catalog or the playlist is memoized.
+  const { scrollText, vizSeed } = React.useMemo(
+    () => scrollTexts({ sharePath, loaded: tuneSerial > 0, playing, title, author, customMsg }),
+    [sharePath, tuneSerial, playing, title, author, customMsg],
   );
   const shareTune = async () => {
     if (!sharePath) return;
@@ -3236,32 +3001,24 @@ export function App() {
     if (!favoriteStore.ready) return;
     setFavorites(current => (current.includes(path) ? current.filter(p => p !== path) : [...current, path]));
   };
-  // Optimization: memoize a Set of favorite paths to allow O(1) lookups during render cycles and 250ms playback ticks (~6-30x faster favorite status checks)
   const favoritesSet = React.useMemo(() => new Set(favorites), [favorites]);
-  // Optimization: use pre-normalized paths and O(1) Set lookup to avoid repeated normalize() across ~61,000 paths on every keystroke (~5-8x speedup)
   const filtered = React.useMemo(
     () => filterTunes(paths, normalizedPaths, { query, folder, category, favorites: favoritesOnly ? favoritesSet : null }),
     [query, folder, category, favoritesSet, favoritesOnly, catalogReady],
   );
-  // Optimization: partition folders and visible tunes in a single pass with index-based slash search,
-  // avoiding multi-pass .map()/.filter() intermediate allocations and unmemoized re-filtering on 250ms interval renders (~10x speedup, ~98% allocation reduction)
   const { folders, visibleTunes } = React.useMemo(
     () => (query || favoritesOnly ? { folders: [], visibleTunes: filtered } : splitFolder(filtered, folder || category + '/')),
     [filtered, folder, category, query, favoritesOnly],
   );
-  // Optimization: memoize browse page pagination, tunes page slice, and selected browse tune to avoid repeated array allocations and linear includes() scans on every 250ms playback re-render (~26-180x faster)
   const { pageCount, currentPage, tunes, selectedTune } = React.useMemo(
     () => browsePage(visibleTunes, loaderPage, selectedBrowseTune),
     [visibleTunes, loaderPage, selectedBrowseTune],
   );
-  const queueRows = queueBanks[chipSource];
-  // Optimization: memoize playlist queue selection and index resolution to avoid repeated find() and indexOf() array scans on every 250ms playback re-render (~600x faster)
+  const queueRows = queue;
   const [queueSel, queueSelIndex] = React.useMemo(
     () => selectQueueTrack(queueRows, selQueueId, activeQueueId),
     [queueRows, selQueueId, activeQueueId],
   );
-  // Optimization: partition playlist queue tracks into played, current, and upcoming in a single pass using a Set
-  // for O(1) membership lookups instead of 3-pass .map().filter(playedIds.includes) (~8.9x faster), and memoize against 250ms position ticks.
   const queueGroups = React.useMemo(() => partitionQueue(queueRows, activeQueueId, playedIds), [queueRows, activeQueueId, playedIds]);
   const stopRadio = () => {
     radioRef.current = false;
@@ -3304,7 +3061,7 @@ export function App() {
     }
   };
   const generateRadioPlaylist = () => {
-    const used = new Set([...radioHistoryRef.current, ...queueBanks.SID.flatMap(t => (t.path ? [t.path] : []))]);
+    const used = new Set([...radioHistoryRef.current, ...queue.map(t => t.path)]);
     const additions: string[] = [];
     const ahead = Math.max(0, radioHistoryRef.current.length - radioHistoryIndexRef.current - 1);
     for (let n = 0; n < Math.max(1, PREFETCH_AHEAD - ahead); n++) {
@@ -3319,26 +3076,17 @@ export function App() {
       }
     }
     radioHistoryRef.current.push(...additions);
-    setQueueBanks(current => ({
+    setQueue(current => [
       ...current,
-      SID: [
-        ...current.SID,
-        ...additions
-          .filter(path => !current.SID.some(t => t.path === path))
-          .map(path => ({
-            kind: 'SID' as const,
-            generated: true,
-            path,
-            name:
-              path
-                .split('/')
-                .pop()
-                ?.replace(/\.sid$/i, '')
-                .replace(/_/g, ' ') || path,
-            id: crypto.randomUUID(),
-          })),
-      ],
-    }));
+      ...additions
+        .filter(path => !current.some(t => t.path === path))
+        .map(path => ({
+          generated: true,
+          path,
+          name: tuneName(path),
+          id: crypto.randomUUID(),
+        })),
+    ]);
   };
   const radioPick = async (direction: 1 | -1 = 1) => {
     if (!radioRef.current) return;
@@ -3370,12 +3118,11 @@ export function App() {
           radioHistoryRef.current = radioHistoryRef.current.slice(0, radioHistoryIndexRef.current + 1).concat(path);
           radioHistoryIndexRef.current++;
         }
-        setQueueBanks(current => {
-          const track = current.SID.find(t => t.path === path);
+        setQueue(current => {
+          const track = current.find(t => t.path === path);
           if (track) {
             activeQueueIdRef.current = track.id;
             setActiveQueueId(track.id);
-            setQueuePosition(v => ({ ...v, SID: current.SID.indexOf(track) }));
             if (!playedIdsRef.current.includes(track.id)) {
               playedIdsRef.current = [track.id, ...playedIdsRef.current];
               setPlayedIds(playedIdsRef.current);
@@ -3414,17 +3161,13 @@ export function App() {
       stopRadio();
       return;
     }
-    if (chipSource !== 'SID') {
-      setError('Auto-play uses the SID catalog. Select SID first.');
-      return;
-    }
     radioPoolRef.current = filtered.length ? filtered : null;
     queueEndRef.current = false;
     radioRef.current = true;
     radioBusyRef.current = false;
     radioHistoryRef.current = [
       ...(playing && sharePath ? [sharePath] : []),
-      ...queueBanks.SID.filter(t => t.path && t.path !== sharePath && !playedIdsRef.current.includes(t.id)).map(t => t.path!),
+      ...queue.filter(t => t.path !== sharePath && !playedIdsRef.current.includes(t.id)).map(t => t.path),
     ];
     radioHistoryIndexRef.current = playing && sharePath ? 0 : -1;
     setRadioCanPrevious(false);
@@ -3435,16 +3178,16 @@ export function App() {
       radioCurrentRef.current = sharePath || 'LOCAL SID';
       setRadioStatus('PLAYING');
       if (sharePath) {
-        setQueueBanks(current => {
-          let track = current.SID.find(t => t.path === sharePath);
-          if (!track) track = { kind: 'SID', path: sharePath, name: title, id: crypto.randomUUID() };
+        setQueue(current => {
+          let track = current.find(t => t.path === sharePath);
+          if (!track) track = { path: sharePath, name: title, id: crypto.randomUUID() };
           activeQueueIdRef.current = track.id;
           setActiveQueueId(track.id);
           if (!playedIdsRef.current.includes(track.id)) {
             playedIdsRef.current = [track.id, ...playedIdsRef.current];
             setPlayedIds(playedIdsRef.current);
           }
-          return current.SID.includes(track) ? current : { ...current, SID: [track, ...current.SID] };
+          return current.includes(track) ? current : [track, ...current];
         });
       }
       return;
@@ -3518,13 +3261,6 @@ export function App() {
   const stop = () => {
     stopRadio();
     setTransportMode('stop');
-    if (chipRef.current) {
-      haltChip();
-      chipRef.current.offset = 0;
-      positionRef.current = 0;
-      setPosition(0);
-      return;
-    }
     endCue();
     const p = playerRef.current;
     if (!p) return;
@@ -3544,14 +3280,6 @@ export function App() {
     if (radioRef.current && force === 'pause') stopRadio();
     const shouldPause = force ? force === 'pause' : playing;
     setTransportMode(shouldPause ? 'pause' : 'play');
-    if (chipRef.current) {
-      if (shouldPause) haltChip();
-      else {
-        if (chipRef.current.node) haltChip();
-        await playChip();
-      }
-      return;
-    }
     endCue();
     const p = playerRef.current;
     if (!p || seeking) return;
@@ -3606,30 +3334,28 @@ export function App() {
       }
     }, 16);
   };
-  // Optimization: memoize the active catalog track index to avoid linear searches over ~61,000 paths on every 250ms playback re-render (~4000x faster button state checks)
   const sharePathIndex = React.useMemo(() => (sharePath ? paths.indexOf(sharePath) : -1), [sharePath, catalogReady]);
   const skipSong = (delta: -1 | 1) => {
     if (radioRef.current) {
       radioAdvance(delta);
       return;
     }
-    const bank = queueBanks[chipSource];
+    const bank = queue;
     if (activeQueueId && bank.length) {
       const next =
         delta === 1
           ? bank.findIndex(t => t.id !== activeQueueId && !playedIdsRef.current.includes(t.id))
           : bank.findIndex(t => t.id === playedIdsRef.current.find(id => id !== activeQueueId));
-      if (next >= 0) void playQueued(chipSource, next);
+      if (next >= 0) void playQueued(next);
       return;
     }
-    if (chipSource !== 'SID' || !sharePath) return;
+    if (!sharePath) return;
     const index = sharePathIndex >= 0 ? sharePathIndex : paths.indexOf(sharePath);
     const next = index + delta;
     if (index < 0 || next < 0 || next >= paths.length) return;
     void openOnline(paths[next]);
   };
   const selectSub = (n: number) => {
-    if (chipRef.current) return;
     const p = playerRef.current;
     if (!p || n < 0 || n >= subtunes || n === subtune) return;
     seekTokenRef.current++;
@@ -3640,14 +3366,12 @@ export function App() {
     setTransportMode('play');
     setPlaying(true);
   };
-  const [tuneSerial, setTuneSerial] = useState(0);
   const [loopInfo, setLoopInfo] = useState<{ key: string; loop: Loop | null } | null>(null);
   const loopWorkerRef = useRef<Worker | null>(null);
   const loopJobRef = useRef(0);
-  // Optimization: memoize the track duration lookup and parsing to avoid regex matches and property lookups on every 250ms playback re-render (~17-45x faster)
   const knownLength = React.useMemo(
-    () => (chipRef.current ? chipRef.current.duration : parseLength(sharePath ? metadata.lengths[sharePath]?.[subtune] : undefined)),
-    [sharePath, subtune, chipLoaded, catalogReady],
+    () => parseLength(sharePath ? metadata.lengths[sharePath]?.[subtune] : undefined),
+    [sharePath, subtune, catalogReady],
   );
   // Loop detection: a background worker scans the loaded SID for its loop; queue and infinite play then end on a whole loop, with a fade.
   const allottedSeconds = knownLength ?? defaultQueueSeconds,
@@ -3659,11 +3383,9 @@ export function App() {
     const artist = cleanArtist(author),
       name = subtunes > 1 && subtune > 0 ? title + ' (subtune ' + (subtune + 1) + ')' : title;
     scrobbler.setTrack(
-      chipSource === 'SID' && tuneSerial > 0 && artist && title
-        ? { artist, track: name, album: 'High Voltage SID Collection', duration: knownLength }
-        : null,
+      tuneSerial > 0 && artist && title ? { artist, track: name, album: 'High Voltage SID Collection', duration: knownLength } : null,
     );
-  }, [chipSource, tuneSerial, title, author, subtune, subtunes, knownLength]);
+  }, [tuneSerial, title, author, subtune, subtunes, knownLength]);
   useEffect(() => {
     if (lastfmConfigured) scrobbler.setPlaying(playing);
   }, [playing]);
@@ -3672,7 +3394,7 @@ export function App() {
   }, [transportMode]);
   useEffect(() => {
     const bytes = loadedBytesRef.current;
-    if (chipSource !== 'SID' || !powered || !tuneSerial || !bytes || typeof Worker === 'undefined') return;
+    if (!tuneSerial || !bytes || typeof Worker === 'undefined') return;
     let w = loopWorkerRef.current;
     if (!w) {
       w = new Worker(new URL('./loop-worker.ts', import.meta.url), { type: 'module' });
@@ -3684,7 +3406,7 @@ export function App() {
       if (e.data.id === loopJobRef.current) setLoopInfo({ key, loop: e.data.loop });
     };
     w.postMessage({ id, bytes: bytes.slice(), subtune, seconds: scanSeconds, primary: sidPrimary, secondary: sidSecondary });
-  }, [tuneSerial, subtune, scanSeconds, chipSource, powered]);
+  }, [tuneSerial, subtune, scanSeconds]);
   // The audio thread reports when the fade has run out, so the next tune starts at once instead of at the next whole second of the clock.
   const fadeEndRef = useRef<() => void>(() => {});
   fadeEndRef.current = () => {
@@ -3707,15 +3429,16 @@ export function App() {
     };
   }, [player]);
   useEffect(() => {
-    if (!playing || chipSource !== 'SID') return;
+    if (!playing) return;
     let list: string[] = [];
     if (radioEnabled) list = radioHistoryRef.current.slice(radioHistoryIndexRef.current + 1, radioHistoryIndexRef.current + 1 + PREFETCH_AHEAD);
     else if (activeQueueId)
-      list = queueBanks.SID.filter(t => t.path && t.id !== activeQueueId && !playedIds.includes(t.id))
+      list = queue
+        .filter(t => t.id !== activeQueueId && !playedIds.includes(t.id))
         .slice(0, PREFETCH_AHEAD)
         .map(t => t.path!);
     void prefetchTunes(list);
-  }, [tuneSerial, playing, chipSource, radioEnabled, activeQueueId, queueBanks, playedIds]);
+  }, [tuneSerial, playing, radioEnabled, activeQueueId, queue, playedIds]);
   const autoEnd = (allotted: number) => {
     const end = loopInfo && loopInfo.key === loopKey ? loopEnd(loopInfo.loop, allotted) : null;
     return end ?? allotted;
@@ -3723,24 +3446,15 @@ export function App() {
   useEffect(() => {
     const worklet = playerRef.current as unknown as { setFadePlan?: (end: number | null, seconds: number) => void } | null;
     if (!worklet?.setFadePlan) return;
-    const auto = chipSource === 'SID' && (radioEnabled || !!activeQueueId);
+    const auto = radioEnabled || !!activeQueueId;
     worklet.setFadePlan(auto ? autoEnd(allottedSeconds) : null, LOOP_FADE_SECONDS);
-  }, [loopInfo, loopKey, allottedSeconds, radioEnabled, activeQueueId, chipSource, player]);
+  }, [loopInfo, loopKey, allottedSeconds, radioEnabled, activeQueueId, player]);
   const wheelRange = knownLength ?? Math.min(600, Math.max(60, Math.ceil((position + 30) / 60) * 60));
   const timeLabel = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
   const seekTo = async (seconds: number, resumeOverride?: boolean, instant = false) => {
-    if (chipRef.current) {
-      const resume = resumeOverride ?? !!chipRef.current.node;
-      haltChip();
-      chipRef.current.offset = Math.min(chipRef.current.duration, Math.max(0, seconds));
-      positionRef.current = chipRef.current.offset;
-      setPosition(positionRef.current);
-      if (resume) await playChip();
-      return;
-    }
     const p = playerRef.current,
       bytes = loadedBytesRef.current;
-    if (!p || !bytes || !powerRef.current) return;
+    if (!p || !bytes) return;
     const target = Math.max(0, Math.min(600, knownLength ?? Math.max(wheelRange, seconds), seconds));
     const token = ++seekTokenRef.current;
     const resume = resumeOverride ?? (seeking ? wasPlayingRef.current : playing);
@@ -3767,7 +3481,7 @@ export function App() {
         let remaining = Math.max(0, Math.round((target - p.getplaytime()) * p.audioContext.sampleRate));
         const chunk = 8192;
         while (remaining > 0) {
-          if (token !== seekTokenRef.current || !powerRef.current) return;
+          if (token !== seekTokenRef.current) return;
           const n = Math.min(chunk, remaining);
           p.renderSamples!(n);
           remaining -= n;
@@ -3778,12 +3492,12 @@ export function App() {
           }
         }
       }
-      if (token !== seekTokenRef.current || !powerRef.current) return;
+      if (token !== seekTokenRef.current) return;
       positionRef.current = p.getplaytime();
       setPosition(positionRef.current);
       if (resume) {
         await p.audioContext.resume();
-        if (token !== seekTokenRef.current || !powerRef.current) return;
+        if (token !== seekTokenRef.current) return;
         p.tapeRate = instant ? 1 : 0.32;
         p.playcont();
         setPlaying(true);
@@ -3817,7 +3531,6 @@ export function App() {
     }
     if (direction === -1) {
       scrubActiveRef.current = false;
-      setScrubbing(false);
       const landing = cuePositionRef.current,
         resume = cueResumeRef.current,
         p = playerRef.current;
@@ -3832,7 +3545,6 @@ export function App() {
     }
   };
   const startCue = (direction: number) => {
-    if (chipRef.current) return;
     const p = playerRef.current;
     if (!p || seeking) return;
     endCue();
@@ -3867,7 +3579,6 @@ export function App() {
       });
     } else p.pause();
     scrubActiveRef.current = true;
-    setScrubbing(true);
     cuePositionRef.current = positionRef.current;
     cueTimerRef.current = window.setInterval(() => {
       if (cueDirectionRef.current !== -1) return;
@@ -3876,10 +3587,6 @@ export function App() {
       if (cuePositionRef.current === 0) endCue();
     }, 250);
   };
-  const lengths = sharePath ? metadata.lengths[sharePath] : undefined;
-  const names = sharePath ? metadata.names[sharePath] : undefined;
-  const subtuneLabel = (n: number) =>
-    `#${n + 1}${names?.[String(n + 1)] ? ' · ' + names[String(n + 1)] : ''}${lengths?.[n] ? ' · ' + lengths[n] : ''}`;
   keyboardHandler.current = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
     if (event.altKey || event.ctrlKey || event.metaKey || target.closest('input,textarea,select,[contenteditable="true"]')) return;
@@ -3896,15 +3603,13 @@ export function App() {
       stop();
     } else if (key === 'arrowleft' || key === 'arrowright') {
       const dir = key === 'arrowleft' ? -1 : 1;
-      if (chipRef.current)
-        void seekTo(chipRef.current.offset + (chipRef.current.node ? chipRef.current.context.currentTime - chipRef.current.started : 0) + dir * 10);
-      else skipSong(dir);
+      skipSong(dir);
     } else if (key === '+' || key === '=') {
       setVolume(v => Math.min(100, v + 5));
     } else if (key === '-') {
       setVolume(v => Math.max(0, v - 5));
     } else if (key === 'f') {
-      if (chipSource === 'SID' && sharePath) toggleFavorite(sharePath);
+      if (sharePath) toggleFavorite(sharePath);
       else setError('Favorites are available for online SID tunes only.');
     } else if (key === 'e') {
       toggleEject();
@@ -3913,13 +3618,11 @@ export function App() {
     } else if ((key === '[' || key === ']') && subtunes > 1) {
       selectSub((subtune + (key === ']' ? 1 : -1) + subtunes) % subtunes);
     } else if (key >= '1' && key <= '4') {
-      if (chipSource === 'SID') {
-        setEjected(true);
-        setQuery('');
-        setFolder('');
-        setFavoritesOnly(key === '1');
-        setCategory('MUSICIANS');
-      } else setError('Playlist banks are available for the SID catalog only.');
+      setEjected(true);
+      setQuery('');
+      setFolder('');
+      setFavoritesOnly(key === '1');
+      setCategory('MUSICIANS');
     } else handled = false;
     if (handled) event.preventDefault();
   };
@@ -3953,7 +3656,7 @@ export function App() {
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata =
-      sharePath || playing || chipLoaded
+      sharePath || playing
         ? new MediaMetadata({
             title,
             artist: author,
@@ -3961,7 +3664,7 @@ export function App() {
             artwork: [{ src: new URL('icon-512.png', FILE_URL).href, sizes: '512x512', type: 'image/png' }],
           })
         : null;
-  }, [title, author, sharePath, playing, chipLoaded]);
+  }, [title, author, sharePath, playing]);
   // Report the tune's own length so the lock screen does not show the silent keepalive's 1-second timeline.
   useEffect(() => {
     if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
@@ -4019,11 +3722,10 @@ export function App() {
         (fileOver ? 'file-over ' : '') +
         (unfolded ? 'unfolded' : 'folded') +
         (booted ? '' : ' leds-boot') +
-        (powered ? '' : ' is-off') +
         (playing ? ' is-playing' : ' is-paused') +
         (handleMotion ? ' handle-' + handleMotion : '')
       }
-      style={{ '--source-glow': sourceColors[chipSource] } as React.CSSProperties}
+
       aria-label="Portable SID player"
     >
       <div className="handle-pocket">
@@ -4089,20 +3791,7 @@ export function App() {
         <div ref={stageRef} className={'flip-stage ' + (ejected ? 'flipped' : '') + (ejectClosing ? ' is-closing' : '')}>
           <div className="flip-front" aria-hidden={ejected} inert={ejected}>
             <div className="screen-carriage" ref={carriageRef}>
-              <section
-                className="deck"
-                aria-hidden={!unfolded}
-                inert={!unfolded}
-                onDragOver={e => {
-                  e.preventDefault();
-                  setDrag(true);
-                }}
-                onDragLeave={() => setDrag(false)}
-                onDrop={e => {
-                  e.preventDefault();
-                  setDrag(false);
-                }}
-              >
+              <section className="deck" aria-hidden={!unfolded} inert={!unfolded}>
                 <div
                   className={
                     'display-window ' +
@@ -4111,14 +3800,14 @@ export function App() {
                     (crtWant && !crtLit ? ' crt-wait' : '')
                   }
                   role="button"
-                  tabIndex={powered && (player || chipLoaded) ? 0 : -1}
+                  tabIndex={player ? 0 : -1}
                   aria-label={playing ? 'Pause playback' : 'Play playback'}
-                  aria-disabled={!powered || (!player && !chipLoaded) || seeking}
+                  aria-disabled={!player || seeking}
                   onClick={() => {
-                    if (powered && (player || chipLoaded) && !seeking) void toggle();
+                    if (player && !seeking) void toggle();
                   }}
                   onKeyDown={e => {
-                    if ((e.key === 'Enter' || e.key === ' ') && powered && player && !seeking) {
+                    if ((e.key === 'Enter' || e.key === ' ') && player && !seeking) {
                       e.preventDefault();
                       void toggle();
                     }
@@ -4161,7 +3850,7 @@ export function App() {
                       e.stopPropagation();
                       finishWheel();
                     }}
-                    onPointerCancel={e => {
+                    onPointerCancel={() => {
                       finishWheel();
                     }}
                     ref={setWheelNode}
@@ -4211,51 +3900,34 @@ export function App() {
                     </span>
                   </div>
                 </div>
-                <div
-                  className="meters-row advanced-panel"
-                  aria-label={
-                    chipSource === 'SID'
-                      ? 'SID voice and master analog meters with master spectrum'
-                      : chipChannels
-                        ? `${chipSource} individual chip channels and master output with spectrum`
-                        : 'Audio frequency bands and master output with spectrum'
-                  }
-                >
-                  {powered && (
+                <div className="meters-row advanced-panel" aria-label={'SID voice and master analog meters with master spectrum'}>
+                  {
                     <>
-                      <div
-                        className="vu-group"
-                        style={{ '--meter-count': Math.max(4, (chipChannels?.names.length || 3) + 1) } as React.CSSProperties}
-                      >
-                        {(chipSource === 'SID' ? ['VOICE 1', 'VOICE 2', 'VOICE 3'] : chipChannels?.names || ['BASS', 'MID', 'TREBLE'])
-                          .concat('MASTER')
-                          .map((label, side, all) => (
-                            <VUMeter
-                              key={`${chipSource}-${side}-${label}`}
-                              player={player}
-                              active={playing}
-                              side={side}
-                              chipSource={chipSource}
-                              position={position}
-                              label={label}
-                              master={side === all.length - 1}
-                              calibrationTick={calibrationTick}
-                              sidCount={sidCount}
-                              sidSecondary={sidSecondary}
-                              on={voiceOn[side] ?? true}
-                              onToggle={
-                                side < 3 && chipSource === 'SID' && !(player && !player.setVoice)
-                                  ? () => setVoiceOn(v => v.map((x, i) => (i === side ? !x : x)))
-                                  : undefined
-                              }
-                            />
-                          ))}
+                      <div className="vu-group" style={{ '--meter-count': Math.max(4, 3 + 1) } as React.CSSProperties}>
+                        {['VOICE 1', 'VOICE 2', 'VOICE 3'].concat('MASTER').map((label, side, all) => (
+                          <VUMeter
+                            key={label}
+                            player={player}
+                            active={playing}
+                            side={side}
+                            position={position}
+                            label={label}
+                            master={side === all.length - 1}
+                            calibrationTick={calibrationTick}
+                            sidCount={sidCount}
+                            sidSecondary={sidSecondary}
+                            on={voiceOn[side] ?? true}
+                            onToggle={
+                              side < 3 && !(player && !player.setVoice) ? () => setVoiceOn(v => v.map((x, i) => (i === side ? !x : x))) : undefined
+                            }
+                          />
+                        ))}
                       </div>
                       <div className="spectrum-module">
                         <Spectrum player={player} active={playing} />
                       </div>
                     </>
-                  )}
+                  }
                 </div>
               </section>
             </div>
@@ -4389,20 +4061,14 @@ export function App() {
                       </span>
                       <div className="sid-model-keys">
                         {([6581, 8580] as SIDModel[]).map(model => (
-                          <button
-                            type="button"
-                            key={model}
-                            disabled={chipSource !== 'SID'}
-                            onClick={() => choosePrimary(model)}
-                            aria-pressed={sidPrimary === model}
-                          >
+                          <button type="button" key={model} onClick={() => choosePrimary(model)} aria-pressed={sidPrimary === model}>
                             {model}
                           </button>
                         ))}
                       </div>
                     </div>
                     {(() => {
-                      const two = chipSource === 'SID' && sidCount >= 2;
+                      const two = sidCount >= 2;
                       return (
                         <div
                           className="sid-chip"
@@ -4442,7 +4108,7 @@ export function App() {
                     className="sub-key"
                     aria-label="Previous subtune"
                     title={tip('subtune') + (subtunes > 1 ? ' · now ' + (subtune + 1) + ' of ' + subtunes : ' · this tune has one')}
-                    disabled={subtunes <= 1 || chipSource !== 'SID'}
+                    disabled={subtunes <= 1}
                     onClick={() => selectSub((subtune - 1 + subtunes) % subtunes)}
                   >
                     ◂
@@ -4452,7 +4118,7 @@ export function App() {
                     className="sub-key"
                     aria-label="Next subtune"
                     title={tip('subtune') + (subtunes > 1 ? ' · now ' + (subtune + 1) + ' of ' + subtunes : ' · this tune has one')}
-                    disabled={subtunes <= 1 || chipSource !== 'SID'}
+                    disabled={subtunes <= 1}
                     onClick={() => selectSub((subtune + 1) % subtunes)}
                   >
                     ▸
@@ -4460,7 +4126,6 @@ export function App() {
                 </span>
               </div>
               <div className="controls transport-controls">
-                {/* Optimization: use memoized queueGroups lengths instead of nested O(P x Q) linear searches on 250ms playback re-renders */}
                 <button
                   type="button"
                   onClick={() => skipSong(-1)}
@@ -4469,7 +4134,7 @@ export function App() {
                       ? !radioCanPrevious || radioStatus !== 'PLAYING'
                       : activeQueueId
                         ? !queueGroups[0].tracks.length
-                        : chipSource !== 'SID' || !catalogSkips(sharePathIndex, paths.length).previous
+                        : !catalogSkips(sharePathIndex, paths.length).previous
                   }
                   aria-label="Previous song"
                   className="queue-skip-key"
@@ -4496,7 +4161,7 @@ export function App() {
                   aria-pressed={transportMode === 'play'}
                   title={transportMode === 'play' ? 'Pause' : 'Play'}
                   onClick={() => void toggle(transportMode === 'play' ? 'pause' : 'play')}
-                  disabled={(!player && !chipLoaded) || seeking}
+                  disabled={!player || seeking}
                 >
                   <DeckIcon name="playpause" />
                   <span className="jp-only">
@@ -4516,7 +4181,7 @@ export function App() {
                   aria-label="Stop immediately"
                   aria-pressed={transportMode === 'stop'}
                   title="Stop"
-                  disabled={!player && !chipLoaded}
+                  disabled={!player}
                   onClick={stop}
                 >
                   <DeckIcon name="stop" />
@@ -4535,7 +4200,7 @@ export function App() {
                   type="button"
                   className={'tape-button ' + (cueHeld === 1 ? 'pressed' : '')}
                   aria-pressed={cueHeld === 1}
-                  disabled={!player || seeking || !!chipRef.current}
+                  disabled={!player || seeking}
                   onPointerDown={e => {
                     e.currentTarget.setPointerCapture(e.pointerId);
                     startCue(1);
@@ -4567,7 +4232,7 @@ export function App() {
                       ? radioStatus !== 'PLAYING'
                       : activeQueueId
                         ? !queueGroups[2].tracks.length
-                        : chipSource !== 'SID' || !catalogSkips(sharePathIndex, paths.length).next
+                        : !catalogSkips(sharePathIndex, paths.length).next
                   }
                   aria-label="Next song"
                   className="queue-skip-key"
@@ -4637,7 +4302,7 @@ export function App() {
                   className="dice-key"
                   aria-label="Load and play a random SID"
                   title={tip('dice')}
-                  disabled={!powered || loadingOnline}
+                  disabled={loadingOnline}
                   onClick={() => void loadRandom(true)}
                 >
                   <DeckIcon name="dice" />
@@ -4659,7 +4324,6 @@ export function App() {
                   aria-label="Continuous random SID playback"
                   aria-pressed={radioEnabled}
                   title={tip('infinite')}
-                  disabled={chipSource !== 'SID'}
                 >
                   <>
                     <DeckIcon name="repeat" />
@@ -4689,14 +4353,12 @@ export function App() {
                     onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
                     onChange={e => {
                       scrubActiveRef.current = true;
-                      setScrubbing(true);
                       setPosition(Number(e.target.value));
                       if (scrubTimerRef.current !== null) clearTimeout(scrubTimerRef.current);
                       const target = Number(e.target.value);
                       scrubTimerRef.current = window.setTimeout(() => {
                         if (scrubActiveRef.current) {
                           scrubActiveRef.current = false;
-                          setScrubbing(false);
                           void seekTo(target, undefined, true);
                         }
                       }, 350);
@@ -4708,7 +4370,6 @@ export function App() {
                           scrubTimerRef.current = null;
                         }
                         scrubActiveRef.current = false;
-                        setScrubbing(false);
                         void seekTo(Number(e.currentTarget.value), undefined, true);
                       }
                     }}
@@ -4718,7 +4379,6 @@ export function App() {
                         scrubTimerRef.current = null;
                       }
                       scrubActiveRef.current = false;
-                      setScrubbing(false);
                       void seekTo(Number(e.currentTarget.value), undefined, true);
                     }}
                     onPointerCancel={e => {
@@ -4727,7 +4387,6 @@ export function App() {
                         scrubTimerRef.current = null;
                       }
                       scrubActiveRef.current = false;
-                      setScrubbing(false);
                       void seekTo(Number(e.currentTarget.value), undefined, true);
                     }}
                     onKeyUp={e => {
@@ -4737,7 +4396,6 @@ export function App() {
                           scrubTimerRef.current = null;
                         }
                         scrubActiveRef.current = false;
-                        setScrubbing(false);
                         void seekTo(Number(e.currentTarget.value), undefined, true);
                       }
                     }}
@@ -4764,7 +4422,7 @@ export function App() {
               <section
                 id="sid-catalog"
                 className={'hvsc ' + (ejected ? 'expanded' : 'stowed') + (shelfOpen ? ' playlist-view' : ' search-view')}
-                aria-label={chipSource + ' music browser'}
+                aria-label={'SID music browser'}
               >
                 <div className="selector-header-blocks">
                   <div className="selector-block selector-button-block" role="group" aria-label="Browser controls">
@@ -4828,15 +4486,15 @@ export function App() {
                       </button>
                       <span className={'hifi-slide-legend' + (shelfOpen ? ' lit' : '')}>PLAYLIST</span>
                     </div>
-                    <small className="segment-count playlist-total" aria-label={queueBanks[chipSource].length + ' tracks'}>
-                      <SegmentText text={String(queueBanks[chipSource].length)} />
+                    <small className="segment-count playlist-total" aria-label={queue.length + ' tracks'}>
+                      <SegmentText text={String(queue.length)} />
                     </small>
                     <button
                       type="button"
                       className={'playlist-mode-key' + (shelfOpen ? ' is-active' : '')}
                       aria-pressed={shelfOpen}
                       aria-label="Playlist"
-                      title={(shelfOpen ? 'Back to the HVSC search' : 'Show the playlist') + ' · ' + queueBanks[chipSource].length + ' tracks'}
+                      title={(shelfOpen ? 'Back to the HVSC search' : 'Show the playlist') + ' · ' + queue.length + ' tracks'}
                       onClick={() => setShelfOpen(v => !v)}
                     >
                       <QueueIcon plain />
@@ -4847,7 +4505,7 @@ export function App() {
                       aria-label={radioEnabled ? 'Turn infinite play off' : 'Turn infinite play on'}
                       title={tip('infinite')}
                       aria-pressed={radioEnabled}
-                      disabled={!radioEnabled && (!powered || chipSource !== 'SID')}
+                      disabled={!radioEnabled && false}
                       onClick={toggleRadio}
                     >
                       <span className="playlist-infinite-pilot" aria-hidden="true" />
@@ -4962,12 +4620,7 @@ export function App() {
                   {tunes.map((path, ti) => {
                     const on = selectedTune === path,
                       fav = favoritesSet.has(path),
-                      nm =
-                        path
-                          .split('/')
-                          .pop()
-                          ?.replace(/\.sid$/i, '')
-                          .replace(/_/g, ' ') || path,
+                      nm = tuneName(path),
                       by = query || favoritesOnly ? path.split('/').slice(1, -1).join(' / ').replace(/_/g, ' ') : '';
                     return (
                       <button
@@ -5062,7 +4715,6 @@ export function App() {
                     onClick={() => {
                       if (selectedTune)
                         addToQueue({
-                          kind: 'SID',
                           name:
                             selectedTune
                               .split('/')
@@ -5115,7 +4767,7 @@ export function App() {
                       type="button"
                       className="bar-key"
                       onClick={() => {
-                        if (queueSel) void playQueued(chipSource, queueSelIndex);
+                        if (queueSel) void playQueued(queueSelIndex);
                       }}
                       disabled={queueBusyRef.current}
                       aria-label="Play the selected entry"
@@ -5128,7 +4780,7 @@ export function App() {
                       className="bar-key"
                       onClick={() => {
                         if (queueSel) {
-                          removeQueued(chipSource, queueSelIndex);
+                          removeQueued(queueSelIndex);
                           setSelQueueId(null);
                         }
                       }}
@@ -5141,12 +4793,10 @@ export function App() {
                       type="button"
                       className="bar-key bar-wide"
                       onClick={() => {
-                        if (chipSource === 'SID' && sharePath) addToQueue({ kind: 'SID', name: title, path: sharePath });
+                        if (sharePath) addToQueue({ name: title, path: sharePath });
                       }}
                       aria-label="Add the tune on the deck to the playlist"
-                      title={
-                        chipSource === 'SID' && sharePath ? 'Add the tune now on the deck to the end of the playlist' : 'Load an HVSC tune first'
-                      }
+                      title={sharePath ? 'Add the tune now on the deck to the end of the playlist' : 'Load an HVSC tune first'}
                     >
                       + ADD CURRENT TUNE
                     </button>
@@ -5194,19 +4844,19 @@ export function App() {
                                   className={'dir-row' + (on ? ' sel' : '')}
                                   aria-pressed={on}
                                   onClick={() => setSelQueueId(track.id)}
-                                  onDoubleClick={() => void playQueued(chipSource, i)}
+                                  onDoubleClick={() => void playQueued(i)}
                                   onPointerUp={e => {
                                     if (e.pointerType !== 'touch') return;
                                     const now = performance.now();
                                     if (lastTuneTapRef.current.path === track.id && now - lastTuneTapRef.current.at < 380) {
                                       lastTuneTapRef.current = { path: '', at: 0 };
-                                      void playQueued(chipSource, i);
+                                      void playQueued(i);
                                     } else lastTuneTapRef.current = { path: track.id, at: now };
                                   }}
                                   onKeyDown={e => {
                                     if (e.key === 'Enter') {
                                       e.preventDefault();
-                                      void playQueued(chipSource, i);
+                                      void playQueued(i);
                                     }
                                   }}
                                   disabled={queueBusyRef.current}
@@ -5243,36 +4893,10 @@ export function App() {
                         </React.Fragment>
                       ) : null;
                     })}
-                    {!queueBanks[chipSource].length && <li className="queue-empty">No tracks yet.</li>}
+                    {!queue.length && <li className="queue-empty">No tracks yet.</li>}
                   </ol>
                   <div className="queue-actions">
                     <div className="queue-state-legend">✓ Played · ▶ Playing · · Unplayed · ∞ Generated</div>
-                    <label style={{ display: 'none' }}>
-                      Add local file
-                      <input
-                        type="file"
-                        accept=".sid"
-                        aria-label="Add local file to queue"
-                        onChange={e => {
-                          for (const f of Array.from(e.target.files || [])) {
-                            const key = [f.name.replace(/^\d+-/, ''), f.size].join(':'),
-                              now = Date.now();
-                            if (
-                              queueBatchFileRef.current.has(key) ||
-                              (key === queueFileSelectionRef.current.key && now - queueFileSelectionRef.current.time < 30000)
-                            )
-                              continue;
-                            queueBatchFileRef.current.add(key);
-                            queueFileSelectionRef.current = { key, time: now };
-                            const ext = f.name.toLowerCase().split('.').pop() || '';
-                            const kind = (Object.keys(chipTypes) as ChipSource[]).find(k => chipTypes[k].includes(ext));
-                            if (kind) addToQueue({ kind, name: f.name, file: f });
-                          }
-                          e.target.value = '';
-                          window.setTimeout(() => queueBatchFileRef.current.clear(), 30000);
-                        }}
-                      />
-                    </label>
                     <div className="fallback-stepper" role="group" aria-label="Fallback duration for tunes without known length" title={tip('timer')}>
                       <span className="fallback-caption">UNKNOWN LENGTH</span>
                       <button
@@ -5302,73 +4926,69 @@ export function App() {
           </div>
         </div>
 
-        {
-          <div
-            className="sid-meta now-playing-strip title-console"
-            aria-label={`Now playing: ${title} by ${author}; ${timeLabel(position)}; subtune ${subtune + 1} of ${subtunes}${sharePath && favoritesSet.has(sharePath) ? '; favorite' : ''}`}
-          >
-            {basicEdit !== null ? (
-              <label className="basic-prompt">
-                <span>10 PRINT &quot;</span>
-                <input
-                  autoFocus
-                  value={basicEdit}
-                  maxLength={256}
-                  spellCheck={false}
-                  autoCapitalize="characters"
-                  aria-label="Scroller message"
-                  onChange={e => setBasicEdit(e.target.value.toUpperCase())}
-                  onKeyDown={e => {
-                    e.stopPropagation();
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      commitBasic();
-                    } else if (e.key === 'Escape') {
-                      e.preventDefault();
-                      setBasicEdit(null);
-                    }
-                  }}
-                  onBlur={() => setBasicEdit(null)}
-                />
-              </label>
-            ) : (
-              <div className="title-scroll-window">
-                <SegmentMarquee text={`${title} / ${author}`} />
-              </div>
-            )}
-            <span className="title-fixed-slot title-time">
-              <SegmentText ghost text={timeLabel(position)} />
+        <div
+          className="sid-meta now-playing-strip title-console"
+          aria-label={`Now playing: ${title} by ${author}; ${timeLabel(position)}; subtune ${subtune + 1} of ${subtunes}${sharePath && favoritesSet.has(sharePath) ? '; favorite' : ''}`}
+        >
+          {basicEdit !== null ? (
+            <label className="basic-prompt">
+              <span>10 PRINT &quot;</span>
+              <input
+                autoFocus
+                value={basicEdit}
+                maxLength={256}
+                spellCheck={false}
+                autoCapitalize="characters"
+                aria-label="Scroller message"
+                onChange={e => setBasicEdit(e.target.value.toUpperCase())}
+                onKeyDown={e => {
+                  e.stopPropagation();
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commitBasic();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    setBasicEdit(null);
+                  }
+                }}
+                onBlur={() => setBasicEdit(null)}
+              />
+            </label>
+          ) : (
+            <div className="title-scroll-window">
+              <SegmentMarquee text={`${title} / ${author}`} />
+            </div>
+          )}
+          <span className="title-fixed-slot title-time">
+            <SegmentText ghost text={timeLabel(position)} />
+          </span>
+          {subtunes > 1 && (
+            <span className="title-fixed-slot title-subtune">
+              <SegmentText ghost text={`${subtune + 1}/${subtunes}`} />
             </span>
-            {subtunes > 1 && (
-              <span className="title-fixed-slot title-subtune">
-                <SegmentText ghost text={`${subtune + 1}/${subtunes}`} />
-              </span>
-            )}
-            {chipSource === 'SID' && (
-              <span
-                className="title-clock"
-                title={
-                  tip('clock') +
-                  (tuneClock ? ' · clock ' + tuneClock.toUpperCase() : ' · clock not stated, PAL assumed') +
-                  ' · engine ' +
-                  { js: 'JS', sidlite: 'LITE', residfp: 'RESID' }[sidEngine]
-                }
-                aria-label={
-                  (tuneClock ? (tuneClock === 'pal' ? 'PAL, 50 hertz' : 'NTSC, 60 hertz') : 'Video standard not stated') +
-                  '. Sound engine ' +
-                  { js: 'JS', sidlite: 'LITE', residfp: 'RESID' }[sidEngine]
-                }
-              >
-                <i className="eng-gap" aria-hidden="true" />
-                <i className={tuneClock === 'pal' ? 'on pal' : 'pal'}>PAL</i>
-                <i className={tuneClock === 'ntsc' ? 'on ntsc' : 'ntsc'}>NTSC</i>
-                <i className={sidEngine === 'js' ? 'on eng-js' : 'eng-js'}>JS</i>
-                <i className={sidEngine === 'sidlite' ? 'on lite' : 'lite'}>LITE</i>
-                <i className={sidEngine === 'residfp' ? 'on resid' : 'resid'}>RESID</i>
-              </span>
-            )}
-          </div>
-        }
+          )}
+          <span
+            className="title-clock"
+            title={
+              tip('clock') +
+              (tuneClock ? ' · clock ' + tuneClock.toUpperCase() : ' · clock not stated, PAL assumed') +
+              ' · engine ' +
+              { js: 'JS', sidlite: 'LITE', residfp: 'RESID' }[sidEngine]
+            }
+            aria-label={
+              (tuneClock ? (tuneClock === 'pal' ? 'PAL, 50 hertz' : 'NTSC, 60 hertz') : 'Video standard not stated') +
+              '. Sound engine ' +
+              { js: 'JS', sidlite: 'LITE', residfp: 'RESID' }[sidEngine]
+            }
+          >
+            <i className="eng-gap" aria-hidden="true" />
+            <i className={tuneClock === 'pal' ? 'on pal' : 'pal'}>PAL</i>
+            <i className={tuneClock === 'ntsc' ? 'on ntsc' : 'ntsc'}>NTSC</i>
+            <i className={sidEngine === 'js' ? 'on eng-js' : 'eng-js'}>JS</i>
+            <i className={sidEngine === 'sidlite' ? 'on lite' : 'lite'}>LITE</i>
+            <i className={sidEngine === 'residfp' ? 'on resid' : 'resid'}>RESID</i>
+          </span>
+        </div>
         <div className={'base-plate plate-slide' + (wideOn ? '' : ' plate-mono')}>
           <div className="speaker-recess left" aria-hidden="true">
             <span className="speaker-cone">
@@ -5381,7 +5001,7 @@ export function App() {
           <div className="base-center">
             <div className="base-nameplate" aria-hidden="true">
               <b>CHIPBLASTER</b>
-              <span>{chipSource === 'SID' ? 'TWIN SPEAKER SYSTEM' : chipSource + ' CHIP SOUND'}</span>
+              <span>TWIN SPEAKER SYSTEM</span>
             </div>
             <div className={'setup-hatch' + (setupOpen ? ' is-open' : ' is-closed')}>
               <div className="base-keys" id="setup-keys" inert={!setupOpen}>
@@ -5505,12 +5125,7 @@ export function App() {
             <span className="speaker-grille" />
           </div>
           <div className="speaker-bay" aria-hidden="true" />
-          <SpeakerDoors
-            wide={wideOn}
-            onChange={setWideOn}
-            onLatch={() => mech.play('latch')}
-            subtitle={chipSource === 'SID' ? 'TWIN SPEAKER SYSTEM' : chipSource + ' CHIP SOUND'}
-          />
+          <SpeakerDoors wide={wideOn} onChange={setWideOn} onLatch={() => mech.play('latch')} subtitle="TWIN SPEAKER SYSTEM" />
         </div>
         {error && (
           <p className="error" role="alert">

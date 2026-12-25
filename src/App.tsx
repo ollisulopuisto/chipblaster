@@ -404,7 +404,14 @@ function Visualizer({
       vChange = 0,
       vFromBoot = false;
     const mountAt = performance.now();
+    // Behind the open tune browser the tray has no height: then the picture is not drawn, and the loop only looks ten times a second whether it is back.
+    let resting = 0;
+    const rest = () => {
+      if (trayShut(canvas)) resting = window.setTimeout(rest, 100);
+      else frame = requestAnimationFrame(tick);
+    };
     const tick = (now: number) => {
+      if (trayShut(canvas)) return rest();
       const vfi = Math.floor(now / 20);
       if (vfi === lastVfi || (!state.current.active && (vmode === 'run' || vmode === 'boot') && vfi % 2)) {
         /* While nothing plays, half the pictures will do. */ frame = requestAnimationFrame(tick);
@@ -637,6 +644,7 @@ function Visualizer({
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(resting);
       mech.driveStop();
       gl.deleteBuffer(buffer);
       for (const p of programs.values()) gl.deleteProgram(p.pr);
@@ -820,30 +828,44 @@ function DeckIcon({ name }: { name: DeckIconName }) {
 
 // The meters stay mounted in the closed case; while the tray has no height they only look ten times a second whether it has opened.
 /** Runs a meter in step with the picture tube, 50 times a second, so that the page is not put together again for each of them in between.
- *  The callback may return a pause in ms, when there is nothing to show. */
+ *  The callback may return a pause in ms, when there is nothing to show; `wake` ends such a pause at once. */
 const everyPictureFrame = (draw: (now: number) => number | void) => {
   let raf = 0,
     tid = 0,
-    frame = -1;
-  const tick = (now: number) => {
-    const f = Math.floor(now / 20);
+    frame = -1,
+    latest = 0;
+  const tick = (at: number) => {
+    // The clock of a timer runs a little ahead of the clock of the next picture.
+    const now = (latest = Math.max(latest, at)),
+      f = Math.floor(now / 20);
     let pause: number | void = undefined;
     if (f !== frame) {
       frame = f;
       pause = draw(now);
     }
+    // A paused loop looks again from the timer itself: asking for a picture each time would keep the page drawing.
     if (pause)
       tid = window.setTimeout(() => {
-        raf = requestAnimationFrame(tick);
+        tid = 0;
+        tick(performance.now());
       }, pause);
     else raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
-  return () => {
-    cancelAnimationFrame(raf);
-    clearTimeout(tid);
+  return {
+    wake: () => {
+      if (!tid) return;
+      clearTimeout(tid);
+      tid = 0;
+      raf = requestAnimationFrame(tick);
+    },
+    stop: () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(tid);
+    },
   };
 };
+type PictureLoop = ReturnType<typeof everyPictureFrame>;
 const trayShut = (canvas: HTMLElement) => (canvas.closest('.screen-carriage')?.clientHeight ?? 1) < 1;
 // Where the needles rest without power, in shares of the full swing: about seven degrees below zero.
 const PIN = -0.055;
@@ -876,6 +898,7 @@ function VUMeter({
   const st = useRef({ player, active, side, position, label, master, sidCount, sidSecondary, on });
   st.current = { player, active, side, position, label, master, sidCount, sidSecondary, on };
   const calibrationAt = useRef(performance.now());
+  const loop = useRef<PictureLoop | null>(null);
   useEffect(() => {
     calibrationAt.current = performance.now();
   }, [calibrationTick]);
@@ -903,7 +926,8 @@ function VUMeter({
       velocity = 0,
       velocity2 = 0,
       last = performance.now(),
-      clipUntil = 0;
+      clipUntil = 0,
+      still = 0;
     let sampleBuffer = new Float32Array(1024);
     let lampState = 0;
     // Each meter has its own lamp and its own paper: a faint mottle, fixed for the life of the meter, so no two faces are quite alike.
@@ -1149,7 +1173,9 @@ function VUMeter({
         breath,
         lit,
       ].join();
-      if (key === drawnKey) return;
+      // Stopped, and the same picture for a fifth of a second: the needles rest until something changes.
+      if (key === drawnKey) return !s.active && ++still > 10 ? 100 : undefined;
+      still = 0;
       drawnKey = key;
       canvas.dataset.level2 = level2.toFixed(3);
       canvas.dataset.level = level.toFixed(3);
@@ -1228,9 +1254,10 @@ function VUMeter({
         ctx.fill();
       }
     };
-    const stop = everyPictureFrame(now => draw(now));
-    return stop;
+    loop.current = everyPictureFrame(draw);
+    return loop.current.stop;
   }, []);
+  useEffect(() => loop.current?.wake(), [active, on, calibrationTick, sidCount, sidSecondary]);
   const second = !master && sidCount >= 2;
   return (
     <div
@@ -1284,6 +1311,7 @@ function VUMeter({
 
 function Spectrum({ player, active }: { player: Player | null; active: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const loop = useRef<PictureLoop | null>(null);
   const st = useRef({ player, active });
   st.current = { player, active };
   useEffect(() => {
@@ -1383,8 +1411,10 @@ function Spectrum({ player, active }: { player: Player | null; active: boolean }
       }
       if (!s.active) return 90; /* the idle ripple is slow */
     };
-    return everyPictureFrame(draw);
+    loop.current = everyPictureFrame(draw);
+    return loop.current.stop;
   }, []);
+  useEffect(() => loop.current?.wake(), [active]);
   return <canvas ref={ref} className="spectrum" aria-label="Frequency band spectrum display" />;
 }
 /* 16 independently driven segments per cell. Mapping: David Madison's MIT-licensed 16-Segment ASCII (NDP), https://github.com/dmadison/LED-Segment-ASCII . */
@@ -2416,6 +2446,21 @@ export function App() {
     );
   };
 
+  // The loose screw turns once a minute. The animation is only there while it does: an endless one keeps the whole page drawing.
+  const screwRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let id = 0;
+    const turn = () => {
+      screwRef.current?.setAttribute('data-turn', '');
+      id = window.setTimeout(() => {
+        screwRef.current?.removeAttribute('data-turn');
+        id = window.setTimeout(turn, 58_500);
+      }, 1500);
+    };
+    id = window.setTimeout(turn, 20_000);
+    return () => window.clearTimeout(id);
+  }, []);
+  const speakerLoop = useRef<PictureLoop | null>(null);
   useEffect(() => {
     let lastKey = '';
     const bars = new Uint8Array(1024);
@@ -2423,6 +2468,9 @@ export function App() {
       baseline = [0, 0, 0],
       last = performance.now();
     const update = () => {
+      // Behind the open tune browser nobody sees the speakers.
+      const plate = document.querySelector('.base-plate');
+      if (plate && getComputedStyle(plate).visibility === 'hidden') return 100;
       let levels = [0, 0, 0];
       const p = playerRef.current;
       if (p && ((p as any).context?.state === 'running' || (p as Player).audioContext?.state === 'running')) {
@@ -2465,9 +2513,12 @@ export function App() {
         });
       }
       if (document.hidden) return 500;
+      if (!mechState.current.playing && vals.every(v => v === '0')) return 100;
     };
-    return everyPictureFrame(update);
+    speakerLoop.current = everyPictureFrame(update);
+    return speakerLoop.current.stop;
   }, []);
+  useEffect(() => speakerLoop.current?.wake(), [playing]);
   useEffect(() => {
     const id = setInterval(() => {
       if (!scrubActiveRef.current && cueDirectionRef.current !== -1 && !wheelStartRef.current && seekTokenRef.current >= 0) {
@@ -5139,7 +5190,7 @@ export function App() {
         )}
       </div>
       <i className="case-seam" aria-hidden="true" />
-      <i className="loose-screw" aria-hidden="true" onClick={() => setBasicEdit(customMsg)} />
+      <i className="loose-screw" aria-hidden="true" ref={screwRef} onClick={() => setBasicEdit(customMsg)} />
     </div>
   );
   return (

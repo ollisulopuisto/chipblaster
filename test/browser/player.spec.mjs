@@ -362,3 +362,24 @@ test.describe('the hidden prompt', () => {
       await expect(prompt(page)).toBeFocused();
     });
 });
+
+test('the page asks for no pictures while nothing on it moves', async ({ page }) => {
+  await page.addInitScript(() => {
+    const ask = window.requestAnimationFrame;
+    window.__asked = 0;
+    window.requestAnimationFrame = f => { window.__asked++; return ask.call(window, f); };
+  });
+  const asked = async () => { await page.evaluate(() => { window.__asked = 0; }); await page.waitForTimeout(1000); return page.evaluate(() => window.__asked); };
+  await open(page, link(COMMANDO));
+  await playKey(page).click();
+  await sounds(page);
+  expect(await asked(), 'the meters move while a tune plays').toBeGreaterThan(5);
+  // Behind the tune browser the meters, the speakers and the picture are out of sight.
+  await browse(page);
+  await expect.poll(asked).toBeLessThan(3);
+  await page.locator('.catalog-mobile-close').click();
+  await expect.poll(asked).toBeGreaterThan(5);
+  await page.getByLabel('Stop immediately').click();
+  await page.locator('.handle-toggle').click();
+  await expect.poll(asked, { timeout: 15_000 }).toBeLessThan(3);
+});

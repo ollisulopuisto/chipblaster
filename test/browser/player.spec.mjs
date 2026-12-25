@@ -400,11 +400,17 @@ test.describe('the hidden prompt', () => {
 const drawnProps = () => { const screw = document.querySelector('.loose-screw'); return screw[Object.keys(screw).find(k => k.startsWith('__reactProps'))]; };
 for (const [finish, time] of [['c64', '.datassette-counter .dc-strip b:nth-child(2)'], ['proto', '.title-time .segment-text']])
   test(`the time and the seek bar move without drawing the whole case again, ${finish} finish`, async ({ page }) => {
-    await page.addInitScript(f => localStorage.setItem('chipblaster.finish', f), finish);
+    // Level match draws the case each time it moves the gain by half a decibel, and it does so for a while after the burst a tune starts with.
+    await page.addInitScript(f => { localStorage.setItem('chipblaster.finish', f); localStorage.setItem('chipblaster.leveler', 'off'); }, finish);
+    // The search for the loop of the tune draws the case once, when its worker answers.
+    await page.addInitScript(() => {
+      window.Worker = class extends Worker { constructor(...how) { super(...how); this.addEventListener('message', e => { if (e.data && 'loop' in e.data) window.__searched = true; }); } };
+    });
     await open(page, link(COMMANDO));
     await playKey(page).click();
     await sounds(page);
-    await page.waitForTimeout(4000); // level match settles in the first seconds, and that does draw the case
+    await page.waitForFunction(() => window.__searched);
+    await page.waitForTimeout(500);
     const shown = () => page.locator(time).evaluateAll(els => els.map(e => e.getAttribute('aria-label') ?? e.textContent).join(''));
     const bar = page.getByLabel('Tape position'), was = await shown(), at = Number(await bar.inputValue());
     await page.evaluate(`window.__before = (${drawnProps})()`);

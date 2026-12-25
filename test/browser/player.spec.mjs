@@ -89,22 +89,60 @@ for (const enhanced of [false, true]) test(`a shared tune plays, pauses and stop
   await silent(page);
 });
 
-test('a stop holds while the sound engine is being changed', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('chipblaster-enhanced', 'off'));
+for (const enhanced of [false, true]) test(`sound asked for while a tune is loading is no error, ${enhanced ? 'enhanced' : 'lite'} engine`, async ({ page }) => {
+  await page.addInitScript(on => {
+    localStorage.setItem('chipblaster-enhanced', on ? 'on' : 'off');
+    // Stands between the engine and the part that plays the sound, and asks for more just after each order to load.
+    const post = Worker.prototype.postMessage;
+    let ask = () => {};
+    window.__asked = 0;
+    Worker.prototype.postMessage = function (m, ...rest) {
+      if (m?.type === 'init') {
+        const between = new MessageChannel(), sink = m.port;
+        sink.onmessage = e => between.port1.postMessage(e.data);
+        between.port1.onmessage = e => sink.postMessage(e.data);
+        ask = () => { window.__asked++; between.port1.postMessage({ type: 'need', frames: 4096 }); };
+        return post.call(this, { ...m, port: between.port2 }, [between.port2]);
+      }
+      post.call(this, m, ...rest);
+      if (['load', 'start', 'stop'].includes(m?.type)) for (const ms of [0, 2, 5, 10, 20]) setTimeout(ask, ms);
+    };
+  }, enhanced);
+  await open(page, link(COMMANDO));
+  for (let i = 0; i < 3; i++) {
+    await playKey(page).click();
+    await plays(page, COMMANDO);
+    await page.getByLabel('Stop immediately').click();
+    await silent(page);
+  }
+  expect(await page.evaluate(() => window.__asked)).toBeGreaterThan(10);
+});
+
+// The engine changes while a tune plays: the new one winds on to the same place and then plays on. Winding is quick in the lite engine and takes seconds in the enhanced one.
+const changeWhilePlaying = async (page, from) => {
+  await page.addInitScript(on => localStorage.setItem('chipblaster-enhanced', on), from);
   await open(page, link(COMMANDO));
   await playKey(page).click();
   await sounds(page);
-  // The tune is wound on to the same place in the new engine, which takes a while, and then plays on.
   await expect.poll(async () => Number(await page.getByLabel('Tape position').inputValue())).toBeGreaterThan(2);
   if (await page.locator('.setup-lid').getAttribute('aria-expanded') !== 'true') await page.locator('.setup-lid').click();
-  const engine = page.locator('.core-key');
-  await engine.click();
-  await plays(page, COMMANDO);
   await page.evaluate(() => { document.querySelector('.core-key').click(); document.querySelector('[aria-label="Stop immediately"]').click(); });
-  await page.waitForTimeout(2500);
+};
+
+test('a stop holds while the sound engine is being changed', async ({ page }) => {
+  await changeWhilePlaying(page, 'on');
+  await page.waitForTimeout(3000);
   await expect(playKey(page)).toHaveClass(/depth-stop/);
   await silent(page);
+});
+
+test('the play key works right after a stop while the sound engine is being changed', async ({ page }) => {
+  await changeWhilePlaying(page, 'off');
+  await page.waitForTimeout(300);
   await playKey(page).click();
+  await plays(page, COMMANDO);
+  await page.waitForTimeout(3000);
+  await expect(playKey(page)).toHaveClass(/depth-play/);
   await plays(page, COMMANDO);
 });
 

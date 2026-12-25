@@ -1,9 +1,10 @@
 import { test as base, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { decodeCatalog } from '../../src/catalog-format.ts';
 import { hertz, tone } from './tunes.mjs';
 
 const COMMANDO = 'MUSICIANS/H/Hubbard_Rob/Commando.sid';
-const CATALOG = JSON.parse(readFileSync(new URL('../../src/hvsc-index.json', import.meta.url), 'utf8'));
+const CATALOG = decodeCatalog(readFileSync(new URL('../../src/hvsc-catalog.txt', import.meta.url), 'utf8')).paths;
 // Tunes that lie next to each other in the catalog get different notes, so the ear can tell which one plays.
 const pitchOf = (path) => 0x1000 + (CATALOG.indexOf(path) % 8) * 0x400;
 const link = (path) => '/?tune=' + encodeURIComponent(path);
@@ -242,6 +243,32 @@ test('the sleep timer fades the last minute, stops the music and goes back to of
   await silent(page);
   await playKey(page).click();
   await expect.poll(loudest, { message: 'the next tune plays at full loudness' }).toBeGreaterThan(full * 0.8);
+});
+
+test('a dropped file far too large for a SID tune is refused', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const data = new DataTransfer(), bytes = new Uint8Array(1024 * 1024 + 1);
+    bytes.set([0x50, 0x53, 0x49, 0x44]);
+    data.items.add(new File([bytes], 'Huge.sid'));
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByText('too large to be a SID tune')).toBeAttached();
+});
+
+// On `base`, because every refusal is an error in the page, and those fail the other tests.
+base('the page carries a policy that keeps foreign scripts and addresses out', async ({ page }) => {
+  await open(page);
+  expect(await page.evaluate(() => {
+    const script = document.createElement('script');
+    script.textContent = 'window.__foreign = true'; document.head.append(script);
+    return window.__foreign;
+  })).toBeUndefined();
+  const blocked = page.evaluate(() => new Promise(done => {
+    document.addEventListener('securitypolicyviolation', e => { if (e.blockedURI.includes('elsewhere')) done(e.effectiveDirective); });
+    fetch('https://elsewhere.example/').catch(() => {});
+  }));
+  expect(await blocked).toBe('connect-src');
 });
 
 // Notes each stroke of the second needle (the blue-green one) as the meter draws it: how strong it is and where its tip lands.

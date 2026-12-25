@@ -152,9 +152,11 @@ function SidCore(samplerate, background_noise)
             timermode[31 - i] = filedata[0x12 + (i >> 3)] & Math.pow(2, 7 - i % 8);
         for (i = 0; i < memory.length; i++)
             memory[i] = 0;
-        for (i = offs + 2; i < filedata.byteLength; i++) {
-            if (loadaddr + i - (offs + 2) < memory.length)
-                memory[loadaddr + i - (offs + 2)] = filedata[i];
+        // The data begins with its load address only when the header does not give one.
+        if (!(filedata[8] + filedata[9])) offs += 2;
+        for (i = offs; i < filedata.byteLength; i++) {
+            if (loadaddr + i - offs < memory.length)
+                memory[loadaddr + i - offs] = filedata[i];
         }
         strend = 1;
         for (i = 0; i < 32; i++) {

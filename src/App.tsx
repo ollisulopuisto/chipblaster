@@ -15,12 +15,14 @@ import {
   catalogSkips,
   filterTunes,
   foldAccents,
+  MAX_SID_BYTES,
   normalize,
   parseLength,
   partitionQueue,
   scrollTexts,
   selectQueueTrack,
   splitFolder,
+  tuneId,
   tuneName,
   type SleepSetting,
 } from './logic';
@@ -59,7 +61,7 @@ import { MechSound, trackFor, type MechLevel } from './mech-sound';
 import { LastfmClient, Scrobbler, cleanArtist, lastfmConfigured } from './lastfm';
 import { loopEnd, LOOP_FADE_SECONDS, LOOP_SCAN_EXTRA, type Loop } from './sid-loop';
 import type { LoopReply } from './loop-worker';
-import { loadCatalog, type HvscMeta } from './catalog';
+import { loadCatalog, retiredPaths } from './catalog';
 import {
   c64Fragment,
   C64_SCREEN_MODE,
@@ -149,23 +151,15 @@ const HVSC_BASE = 'https://ftp.modland.com/pub/modules/HVSC/';
 /** How many of the coming tunes are fetched into the local cache while one plays. */
 const PREFETCH_AHEAD = 25;
 const FILE_URL = new URL(import.meta.env.BASE_URL, window.location.href).href;
-const tuneId = (path: string) => {
-  let h1 = 0xdeadbeef,
-    h2 = 0x41c6ce57;
-  for (let i = 0; i < path.length; i++) {
-    const c = path.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 2654435761);
-    h2 = Math.imul(h2 ^ c, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (((h2 >>> 0) % 65536) * 4294967296 + (h1 >>> 0)).toString(36);
-};
 // The catalog arrives after the first paint (see catalog.ts); these are filled in when it does.
 let paths: string[] = [];
-let normalizedPaths: string[] = [];
-let retiredPaths: string[] = [];
-let metadata: HvscMeta = { lengths: {}, names: {} };
+let lengthsOf: (path: string) => string[] = () => [];
+const normalizedPaths: string[] = [];
+/** Normalizing 61,000 paths at once would hold up the page, so it is done in short slices. A search before the end normalizes the rest itself. */
+const prepareSearch = () => {
+  for (const p of paths.slice(normalizedPaths.length, normalizedPaths.length + 3000)) normalizedPaths.push(normalize(p));
+  if (normalizedPaths.length < paths.length) setTimeout(prepareSearch);
+};
 let tuneIdMap: Map<string, string> | null = null;
 const tuneFromId = (id: string) => {
   if (!tuneIdMap) tuneIdMap = new Map([...paths, ...retiredPaths].map(p => [tuneId(p), p]));
@@ -2128,9 +2122,8 @@ export function App() {
       .then(c => {
         if (!live) return;
         paths = c.paths;
-        normalizedPaths = c.paths.map(normalize);
-        retiredPaths = c.retired;
-        metadata = c.meta;
+        lengthsOf = c.lengths;
+        setTimeout(prepareSearch);
         tuneIdMap = null;
         setCatalogReady(true);
       })
@@ -2219,8 +2212,8 @@ export function App() {
   }, [manualOpen]);
   useEffect(() => {
     if (!radioRef.current || !radioEnabled || !playing || !radioCurrentRef.current || radioBusyRef.current) return;
-    const lengths = metadata.lengths[radioCurrentRef.current];
-    const raw = lengths?.[subtune] ?? lengths?.[0];
+    const lengths = lengthsOf(radioCurrentRef.current);
+    const raw = lengths[subtune] ?? lengths[0];
     const match = raw?.match(/^(\d+):(\d+)/);
     const seconds = autoEnd(match ? Number(match[1]) * 60 + Number(match[2]) : 180);
     if (position >= Math.max(1, seconds - 0.15)) {
@@ -2240,7 +2233,7 @@ export function App() {
       track = bank.find(t => t.id === activeQueueId);
     if (!track) return;
     let end = defaultQueueSeconds;
-    const match = metadata.lengths[track.path]?.[subtune]?.match(/^(\d+):(\d+)/);
+    const match = lengthsOf(track.path)[subtune]?.match(/^(\d+):(\d+)/);
     if (match) end = Number(match[1]) * 60 + Number(match[2]);
     end = autoEnd(end);
     if (position >= Math.max(1, end - 0.15)) {
@@ -2628,6 +2621,7 @@ export function App() {
       setSource(origin);
       setShareUrl('');
       setCopied(false);
+      if (blob.size > MAX_SID_BYTES) throw Error('This file is too large to be a SID tune.');
       const data = await readBytes(blob);
       const magic = String.fromCharCode(data[0], data[1], data[2], data[3]);
       if (data.length < 124 || magic !== 'PSID') throw Error('Choose a PSID .sid file (RSID needs full C64 emulation).');
@@ -2777,7 +2771,7 @@ export function App() {
           const response = await fetch(url, { cache: 'force-cache' });
           if (!response.ok) continue;
           const blob = await response.blob();
-          if (blob.size < 124 || blob.size > 1024 * 1024) continue;
+          if (blob.size < 124 || blob.size > MAX_SID_BYTES) continue;
           await cache.put(url, new Response(blob, { headers: { 'Content-Type': 'application/octet-stream' } }));
         } catch {
         } finally {
@@ -2811,7 +2805,7 @@ export function App() {
       clearTimeout(timer);
       if (!response.ok) throw Error('The mirror returned ' + response.status + ' for this tune.');
       const blob = await response.blob();
-      if (blob.size < 124 || blob.size > 1024 * 1024) throw Error('The mirror did not return a valid SID file.');
+      if (blob.size < 124 || blob.size > MAX_SID_BYTES) throw Error('The mirror did not return a valid SID file.');
       const loaded = await open(blob, path.split('/').pop() || 'tune.sid', fromCache ? 'HVSC / ' + path + ' (local cache)' : 'HVSC / ' + path);
       if (loaded) {
         setSharePath(path);
@@ -3399,8 +3393,9 @@ export function App() {
   const [loopInfo, setLoopInfo] = useState<{ key: string; loop: Loop | null } | null>(null);
   const loopWorkerRef = useRef<Worker | null>(null);
   const loopJobRef = useRef(0);
+  const loopBusyRef = useRef(false);
   const knownLength = React.useMemo(
-    () => parseLength(sharePath ? metadata.lengths[sharePath]?.[subtune] : undefined),
+    () => parseLength(sharePath ? lengthsOf(sharePath)[subtune] : undefined),
     [sharePath, subtune, catalogReady],
   );
   // Loop detection: a background worker scans the loaded SID for its loop; queue and infinite play then end on a whole loop, with a fade.
@@ -3425,6 +3420,12 @@ export function App() {
   useEffect(() => {
     const bytes = loadedBytesRef.current;
     if (!tuneSerial || !bytes || typeof Worker === 'undefined') return;
+    // A scan still at work on an earlier tune is of no use any more.
+    if (loopBusyRef.current) {
+      loopWorkerRef.current?.terminate();
+      loopWorkerRef.current = null;
+    }
+    loopBusyRef.current = true;
     let w = loopWorkerRef.current;
     if (!w) {
       w = new Worker(new URL('./loop-worker.ts', import.meta.url), { type: 'module' });
@@ -3433,7 +3434,9 @@ export function App() {
     const id = ++loopJobRef.current,
       key = loopKey;
     w.onmessage = (e: MessageEvent<LoopReply>) => {
-      if (e.data.id === loopJobRef.current) setLoopInfo({ key, loop: e.data.loop });
+      if (e.data.id !== loopJobRef.current) return;
+      loopBusyRef.current = false;
+      setLoopInfo({ key, loop: e.data.loop });
     };
     w.postMessage({ id, bytes: bytes.slice(), subtune, seconds: scanSeconds, primary: sidPrimary, secondary: sidSecondary });
   }, [tuneSerial, subtune, scanSeconds]);

@@ -1,11 +1,17 @@
-// The HVSC catalog (about 7 MB as JSON) is loaded after the device has been drawn, in a chunk of its own, instead of being part of the main bundle.
-export type HvscMeta = { lengths: Record<string, string[]>; names: Record<string, Record<string, string>> };
-export type Catalog = { paths: string[]; meta: HvscMeta; retired: string[] };
+import { decodeCatalog, type Catalog } from './catalog-format';
+import retired from './hvsc-retired.json';
+
+/** Paths that older snapshots had, so that their share links still resolve to a name. */
+export const retiredPaths: string[] = retired;
+
+// The HVSC catalog (about 1.3 MB) is fetched as text after the device has been drawn, instead of being part of the main bundle.
 let loading: Promise<Catalog> | null = null;
 export const loadCatalog = (): Promise<Catalog> => {
   if (!loading) {
-    loading = Promise.all([import('./hvsc-index.json'), import('./hvsc-meta.json'), import('./hvsc-retired.json')])
-      .then(([i, m, r]) => ({ paths: i.default as string[], meta: m.default as HvscMeta, retired: r.default as string[] }));
+    loading = fetch(new URL('./hvsc-catalog.txt', import.meta.url)).then(async r => {
+      if (!r.ok) throw new Error(`The tune catalog could not be fetched: ${r.status}`);
+      return decodeCatalog(await r.text());
+    });
     loading.catch(() => { loading = null; });
   }
   return loading;

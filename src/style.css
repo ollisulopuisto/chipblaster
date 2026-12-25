@@ -121,7 +121,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell.folded .flip-front>.deck{display:block;pointer-events:none}
 /* Record sleeve hinges out under the heart and record-spine button. */
 @media(prefers-reduced-motion:reduce){.c64-shell .flip-front>.deck,.c64-shell .console .queue-panel.shelf-panel{transition:none!important;transform:none!important}}
-/* The open screen holds chip-channel meters and the FFT spectrum. */
 /* Scissor opening: the control carriage moves down while the screen emerges behind it. */
 .c64-shell .flip-front>.deck{transform:none;backface-visibility:visible}
 .c64-shell.unfolded .flip-front>.deck{max-height:1100px;opacity:1}
@@ -142,7 +141,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 @media(max-width:700px){.eq-deck{padding:7px}.eq-band>label{display:block;font-size:8px}.eq-band output{display:block}}
 .peq-mode{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:5px;color:#394b3c;font-size:9px}
 
-/* Compact, concentric receiver dial. Markings sit immediately around its 5 stops. */
 /* Front-plastic speaker cutouts: two round drivers behind a perforated grille. */
 .c64-shell .boombox-top{min-height:55px;justify-content:center;align-items:center}
 .c64-shell .boombox-brand{flex:0 1 auto}
@@ -200,9 +198,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 @media(max-width:700px){.eq-bands{gap:4px}.eq-band>.rotary-wrap .rotary-knob{width:43px;height:43px}.eq-band>.rotary-wrap .rotary-knob i{transform:translate(-50%,-50%) rotate(var(--knob-angle)) translateY(-10px)}.peq-details{width:calc(100vw - 66px);max-width:310px}.peq-knobs .rotary-knob{width:38px;height:38px}.peq-knobs .rotary-knob i{transform:translate(-50%,-50%) rotate(var(--knob-angle)) translateY(-8px)}}
 
 /* The folded latch needs a downward overpress to release. Returning upward stops at the lock, without a second bounce. */
-@keyframes handle-lock{0%{transform:translateY(36px)}19%{transform:translateY(49px)}32%{transform:translateY(49px)}100%{transform:translateY(0)}}
-@keyframes handle-release{0%{transform:translateY(-36px)}20%{transform:translateY(14px)}36%{transform:translateY(-4px)}50%{transform:translateY(0)}100%{transform:translateY(0)}}
-@media(max-width:700px){@keyframes handle-lock{0%{transform:translateY(15px)}19%{transform:translateY(28px)}32%{transform:translateY(28px)}100%{transform:translateY(0)}}@keyframes handle-release{0%{transform:translateY(-15px)}20%{transform:translateY(13px)}36%{transform:translateY(-3px)}50%{transform:translateY(0)}100%{transform:translateY(0)}}}
 @media(prefers-reduced-motion:reduce){.c64-shell.handle-closing .handle-pocket::before,.c64-shell.handle-opening .handle-pocket::before,.c64-shell.handle-closing .handle-toggle,.c64-shell.handle-opening .handle-toggle{animation:none!important}}
 @media(max-width:700px){.eq-band .peq-details{position:absolute;left:0;right:auto;width:min(275px,calc(100vw - 84px));box-sizing:border-box}.eq-band:nth-child(2) .peq-details{left:50%;transform:translateX(-50%)}.eq-band:nth-child(3) .peq-details{left:auto;right:0;transform:none}}
 
@@ -278,8 +273,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .speaker-recess .speaker-diaphragm{transform:scale(calc(.89 + var(--bass)*.28));filter:brightness(calc(.83 + var(--bass)*.65))}
 .speaker-recess .speaker-mid{transform:scale(calc(.94 + var(--mid)*.18))}
 
-/* Match the full meter assembly, including each VU's waveform readout. */
-
 /* The large display is a color CRT behind a thicker curved glass rim. */
 .c64-shell .display-window .visual{margin:12px 67px 12px 12px;border-radius:25px / 18px;box-shadow:0 0 0 2px #25302d,inset 0 0 18px #000;overflow:hidden}
 .c64-shell .display-window:not(.screen-sleep)::before{content:'';position:absolute;z-index:1;top:12px;left:12px;right:67px;border-radius:25px / 18px;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 2px,#0002 3px 4px),radial-gradient(ellipse at center,transparent 48%,#000a 93%,#000e 100%);box-shadow:inset 0 0 19px 10px #0008,inset 0 0 1px 2px #9faba43d}
@@ -315,10 +308,8 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
   .c64-shell .catalog-panel.catalog-open .hvsc-list{max-height:40dvh}
   .c64-shell .catalog-mobile-close{display:block;float:right;min-height:40px;padding:5px 9px;margin:0 0 8px 8px;border:1px solid #648066;background:#0d2415;color:#bcf5ae;font:700 12px ui-monospace,"Courier New",monospace;cursor:pointer}
 }
-/* On narrow screens the three hardware sections stack in the user's requested order. */
 /* Four analog meters form a balanced 2 by 2 array; spectrum follows them. */
 @media(max-width:700px){.c64-shell .vu-group{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.c64-shell .spectrum{margin-top:9px}}
-/* Folded case conceals the display switch but keeps the physical source and tone controls. */
 
 /* The entire deck/control carriage turns on a vertical hinge; library is its reverse face. */
 .c64-shell .player-body>.flip-stage{order:1;position:relative;width:100%;perspective:1500px;z-index:4}
@@ -364,23 +355,17 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell .transport-controls .deck-icon{margin:0!important;vertical-align:middle}
 .c64-shell .transport-controls .key-legend{margin:0!important;line-height:1.2!important}
 
-/* Give the vertical preset roller a broader touch target on phones. */
-
 /* Folded case is a compact transport: no seeker, infinite-play setup, or shelf drawer. */
 .c64-shell.folded .jog-deck{display:none!important}
 @media(max-width:700px){.c64-shell.folded .console{padding-bottom:4px!important;margin-bottom:5px!important;gap:5px!important}}
 
 /* Receiver metal is clean. Scanlines belong to the CRT only, not the whole case. */
 .c64-shell .console,.c64-shell .control-top,.c64-shell .eq-deck,.c64-shell .catalog-panel,.c64-shell .queue-panel{background-image:linear-gradient(115deg,#e1e2d9,#b9beb7 50%,#d9d9cb)}
-/* Brushed, chamfered metal knobs with a small flat face and crisp bevel. */
 /* Tone: no digital values, small index markings at the knob's shoulders. */
 .c64-shell .eq-band>label{display:block!important;min-height:16px}
-/* Folded desktop receiver: no unoccupied second grid column. */
 /* Folded song display stands out as its own LCD strip. */
 .c64-shell.folded .player-body>.now-playing-strip{font:700 13px/1.2 Silkscreen,monospace}
 @media(max-width:700px){.c64-shell.folded .player-body>.now-playing-strip{font-size:10px}}
-/* The CRT pixels stop above the dedicated LCD title strip. */
-/* Closed mode has no screen switch; fill its former column with tone controls. */
 /* Early-80s tuner window: luminous VFD phosphor on deep smoke glass, not an LCD pixel grid. */
 .c64-shell.folded .player-body>.now-playing-strip{text-shadow:none;letter-spacing:.03em}
 .c64-shell.folded .player-body>.now-playing-strip::before{content:none}
@@ -395,7 +380,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 @media(max-width:700px){.c64-shell .sid-model-panel{padding:6px 8px;gap:5px 9px}.c64-shell .sid-model-keys button{min-width:40px;min-height:28px;font-size:9px}}
 /* Keep the model bank within the single receiver faceplate, not in a spare auto-grid cell. */
 .c64-shell.folded .control-top .sid-model-panel{border-top:1px solid #817c6e}
-/* Folded phone: EQ, source, models, then transport, without overlapping tracks. */
 
 /* Dual-chip voice readouts and broadcast-style second movement. */
 .c64-shell .waveform-readout.dual-waveforms{gap:0}
@@ -408,7 +392,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 }
 .c64-shell .eq-band>.rotary-wrap{position:relative;margin:4px auto 2px}
 /* A pocket-sized label opens into a creased eight-panel A4-style leaflet. */
-@keyframes manual-open{0%{opacity:.15;transform:scaleX(.16) scaleY(.14) rotate(-2deg)}55%{opacity:1;transform:scaleX(1) scaleY(.16) rotate(0deg)}100%{transform:scale(1)}}
 .c64-shell .manual-head{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:2px solid #383d36;padding:6px 7px 12px;color:#34382f;font:700 12px Arial,sans-serif}
 .c64-shell .manual-head strong{font-size:20px;letter-spacing:.08em}.c64-shell .manual-head span{font-size:10px;letter-spacing:.1em}.c64-shell .manual-head button{border:1px solid #737665;background:#e1d9b8;padding:6px 8px;cursor:pointer;white-space:nowrap}
 .c64-shell .manual-panels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(135px,auto));border-left:1px dashed #929582;border-top:1px dashed #929582}
@@ -461,7 +444,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 /* T1 flat cassette keys: selected key has restrained mechanical travel. */
 .c64-shell .console>.controls.transport-controls>button.tape-button{border:1px solid #718078;border-bottom:2px solid #52655b;border-radius:2px;background:#c8ccc5;color:#27352f}
 .c64-shell .console>.controls.transport-controls>button.tape-button.pressed{border-bottom:1px solid #52655b}
-/* M1 analyzer cyan rather than phosphor green. */
 /* D2 character cells: invisible segments must not crowd lit title letters. */
 .c64-shell .player-body>.now-playing-strip .segment-text{overflow:hidden}
 
@@ -639,7 +621,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell .title-fixed-slot{flex:none;display:inline-flex;align-items:center;justify-content:center;padding:3px 4px;border-left:1px solid #31525a;background:#071b20}
 .c64-shell .title-fixed-slot .segment-text{width:auto;max-width:none;overflow:visible;gap:1px;justify-content:center}
 .c64-shell .title-fixed-slot .segment-text svg{width:8px;height:17px;max-width:none}
-@keyframes chip-title-marquee{from{transform:translateX(0)}to{transform:translateX(calc(-50% - 20px))}}
 @media(max-width:700px){.c64-shell .player-body>.now-playing-strip.title-console{gap:2px;padding:4px 5px}.c64-shell .title-fixed-slot{padding:2px}.c64-shell .title-fixed-slot .segment-text svg{width:6px;height:14px}}
 /* Eject is spatially isolated; shuffle and favorites form the right-hand choice pair. */
 .c64-shell .flip-stage.flipped .flip-back .selector-button-block>button:last-child{margin-left:0}
@@ -837,7 +818,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell .flip-stage.flipped .flip-back .queue-panel li.played button:first-child{background:#abb3a7;color:#455349}
 .c64-shell .flip-stage.flipped .flip-back .queue-panel li.current{opacity:1!important}
 .c64-shell .flip-stage.flipped .flip-back .queue-panel li.current button:first-child{background:#e7d397!important;color:#26362b!important}
-/* Center SID rocker with the tone knobs on wide decks. */
 /* A hairline transition separates bright upcoming and muted played records, no extra label. */
 .c64-shell .flip-stage.flipped .flip-back .queue-panel li:not(.played)+li.played{border-top:3px double #788b7a}
 /* Wide tone controls: etched names hug the ring; the SID rocker shares their centerline. */
@@ -864,8 +844,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell .vu-unit .vu-face{filter:brightness(.78);transition:filter .65s ease-out;transition-delay:var(--lamp-out,0ms)}
 .c64-shell.is-playing .vu-unit .vu-face{filter:brightness(1.11);transition-duration:.78s;transition-delay:var(--lamp-delay,0ms)}
 @media(prefers-reduced-motion:reduce){.c64-shell .vu-unit .vu-face{transition:none!important}}
-
-/* Vertical snap-point visual preset fader: native range semantics and wide touch area. */
 
 /* Reveal one last line and the colophon while the rest stays tucked under the shell. */
 .device-stage{padding-bottom:62px}
@@ -1095,11 +1073,7 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .manual-overlay .manual-head{transform-origin:50% 0}
 .manual-overlay .manual-panels{perspective:1100px}
 .manual-overlay .manual-panels section{transform-origin:50% 0;backface-visibility:hidden}
-.manual-overlay .manual-panels section:nth-child(1){--n:0}.manual-overlay .manual-panels section:nth-child(2){--n:1}.manual-overlay .manual-panels section:nth-child(3){--n:2}.manual-overlay .manual-panels section:nth-child(4){--n:3}
-.manual-overlay .manual-panels section:nth-child(5){--n:4}.manual-overlay .manual-panels section:nth-child(6){--n:5}.manual-overlay .manual-panels section:nth-child(7){--n:6}.manual-overlay .manual-panels section:nth-child(8){--n:7}
 @keyframes manual-fade{from{opacity:0}to{opacity:1}}
-@keyframes manual-head{from{opacity:0;transform:scaleY(.2)}to{opacity:1;transform:none}}
-@keyframes manual-unfold{from{opacity:0;transform:rotateX(-92deg);filter:brightness(.6)}60%{opacity:1}to{opacity:1;transform:none;filter:none}}
 @media(prefers-reduced-motion:reduce){.manual-overlay,.manual-overlay *{animation:none!important}}
 
 .manual-overlay .manual-plate.manual-sheet{overflow-x:hidden!important}
@@ -1126,7 +1100,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell .flip-stage.flipped .flip-front>.console{transform-origin:50% var(--axis,50%);backface-visibility:hidden;animation:lid-hinge .7s ease-in-out both;pointer-events:none}
 .c64-shell .flip-stage.flipped.is-closing .flip-front>.console{animation:lid-hinge-close .7s ease-in-out reverse both}
 @keyframes lid-hinge{0%,49%{visibility:visible}0%{rotate:1 0 0 0deg}51%,100%{visibility:hidden}100%{rotate:1 0 0 -180deg}}
-@keyframes browser-reveal{from{opacity:0}to{opacity:1}}
 @keyframes browser-flip{0%,49%{visibility:hidden}0%{rotate:1 0 0 180deg}51%,100%{visibility:visible}100%{rotate:1 0 0 0deg}}
 @keyframes browser-reveal-full{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 @media(min-width:701px){
@@ -1233,8 +1206,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 @keyframes browser-flip-close{0%,49%{visibility:hidden}0%{rotate:1 0 0 180deg}51%,100%{visibility:visible}100%{rotate:1 0 0 0deg}}
 @keyframes browser-reveal-full-close{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 @keyframes manual-fade-close{from{opacity:0}to{opacity:1}}
-@keyframes manual-head-close{from{opacity:0;transform:scaleY(.2)}to{opacity:1;transform:none}}
-@keyframes manual-unfold-close{from{opacity:0;transform:rotateX(-92deg);filter:brightness(.6)}60%{opacity:1}to{opacity:1;transform:none;filter:none}}
 .c64-shell .flip-stage.flipped .flip-back .selector-button-block>.saved-count{order:2;display:inline-flex}
 .c64-shell .flip-stage.flipped .flip-back .selector-button-block>.saved-key{order:2}
 .c64-shell .flip-stage.flipped .flip-back .selector-button-block>.hifi-slide{order:3}
@@ -1365,7 +1336,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 @keyframes crt-off-glow{0%,38%{opacity:0;width:100%;height:2px}46%{opacity:1;width:96%;height:2px}78%{opacity:1;width:5px;height:5px;border-radius:50%}100%{opacity:0;width:2px;height:2px;border-radius:50%}}
 @keyframes crt-on-raster{0%,8%{transform:scale(.01,.004);filter:brightness(6);opacity:0}14%{opacity:1}34%{transform:scale(1,.004);filter:brightness(5)}72%{transform:scale(1,1);filter:brightness(2.4) saturate(.4)}100%{transform:scale(1,1);filter:brightness(1) saturate(1);opacity:1}}
 @keyframes crt-on-glow{0%{opacity:0;width:4px;height:4px;border-radius:50%}10%{opacity:1;width:6px;height:4px}34%{opacity:1;width:100%;height:2px;border-radius:2px}62%{opacity:.5;width:100%;height:2px}100%{opacity:0;width:100%;height:2px}}
-@keyframes crt-veil-in{from{opacity:0}to{opacity:1}}
 /* Reduced motion: the picture fades in and out instead of flashing through a line and a dot. */
 @keyframes crt-fade{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){.display-window .visual,.display-window .crt-glow::before{animation:none!important}.display-window.crt-on .visual{animation:crt-fade .5s ease-out both!important}.display-window.crt-off .visual{animation:crt-fade .25s ease-in reverse both!important}.c64-shell.folded .screen-carriage,.c64-shell.folded .screen-carriage>.deck{transition-delay:0s!important}}
@@ -1547,7 +1517,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .manual-overlay .manual-plate.manual-sheet{transform-origin:50% 0!important;backface-visibility:hidden}
 .manual-overlay .manual-plate.manual-sheet::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(90deg,transparent calc(25% - 6px),#0000002e calc(25% - 1px),#ffffff55 25%,transparent calc(25% + 7px),transparent calc(50% - 6px),#0000002e calc(50% - 1px),#ffffff55 50%,transparent calc(50% + 7px),transparent calc(75% - 6px),#0000002e calc(75% - 1px),#ffffff55 75%,transparent calc(75% + 7px)),linear-gradient(0deg,transparent calc(50% - 6px),#0000002e calc(50% - 1px),#ffffff55 50%,transparent calc(50% + 7px));animation:manual-creases .62s ease-out both}
 .manual-overlay.is-closing .manual-plate.manual-sheet::after{animation:manual-creases .62s ease-out reverse both}
-@keyframes manual-sheet{0%{opacity:0;transform:perspective(1600px) rotateX(-88deg) scaleX(.3);filter:brightness(.7)}35%{opacity:1;transform:perspective(1600px) rotateX(-8deg) scaleX(.3);filter:brightness(.88)}55%{transform:perspective(1600px) rotateX(0) scaleX(.3);filter:brightness(.95)}100%{opacity:1;transform:perspective(1600px) rotateX(0) scaleX(1);filter:none}}
 @keyframes manual-creases{0%,55%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.manual-overlay .manual-plate.manual-sheet,.manual-overlay .manual-plate.manual-sheet::after{animation:none!important}}
 
@@ -1586,7 +1555,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell.folded .meters-row.advanced-panel{height:auto!important;min-height:0;overflow:visible!important;padding-top:0;padding-bottom:0;border-width:0}
 @media(max-width:700px){.c64-shell.folded .display-window,.c64-shell .display-window{height:350px}}
 @media(max-width:700px){.c64-shell.folded .meters-row .spectrum{height:126px!important;min-height:126px!important;max-height:126px!important}}
-/* The case top is 27 px taller when open on phones; it follows --rise instead of snapping with the class, so nothing jumps while the screen starts to move. */
 
 /* Phones: a few pixels of the page show on both sides of the case, so it reads as an object and not as the screen edge. */
 @media(max-width:700px){.device-stage{padding-left:6px;padding-right:6px;box-sizing:border-box}}
@@ -1594,8 +1562,7 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 /* ==== Design direction A: a 1970s Japanese silver-face receiver. Three materials and one accent.
    brushed aluminium faceplates, walnut cabinet (the side cheeks and the speaker baffle), black for windows, keys, grille cloth and the handle,
    amber for the backlight. The CRT keeps its colours. ==== */
-:root{--alu-grain:url('./textures/alu-grain.png');--wood:url('./textures/wood.jpg');--screw:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cdefs%3E%3CradialGradient id='s' cx='.35' cy='.3' r='.8'%3E%3Cstop offset='0' stop-color='%23f4f2ec'/%3E%3Cstop offset='.6' stop-color='%23b4b1a8'/%3E%3Cstop offset='1' stop-color='%237d7a72'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='6' cy='6' r='5' fill='url(%23s)' stroke='%235e5b54' stroke-width='.8'/%3E%3Cpath d='M3.2 6h5.6M6 3.2v5.6' stroke='%2347453f' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
- --alu-hi:#ecebe5;--alu-mid:#d2d0c9;--alu-lo:#b4b2aa;--alu-edge:#8d8b84;--ink:#1c1c1a;--black-1:#3a3a38;--black-2:#1e1e1d;--black-3:#121211}
+:root{--alu-grain:url('./textures/alu-grain.png');--wood:url('./textures/wood.jpg');--screw:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cdefs%3E%3CradialGradient id='s' cx='.35' cy='.3' r='.8'%3E%3Cstop offset='0' stop-color='%23f4f2ec'/%3E%3Cstop offset='.6' stop-color='%23b4b1a8'/%3E%3Cstop offset='1' stop-color='%237d7a72'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='6' cy='6' r='5' fill='url(%23s)' stroke='%235e5b54' stroke-width='.8'/%3E%3Cpath d='M3.2 6h5.6M6 3.2v5.6' stroke='%2347453f' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E")}
 /* Shell: aluminium face, walnut cheeks */
 .device-stage>.c64-shell,.c64-shell{border:1px solid #6f6d66!important;border-radius:14px 14px 9px 9px!important;box-shadow:inset 0 1px 0 #fffc,inset 0 -2px 4px #0003,0 0 1px #8d8067,0 10px 22px #0003!important}
 /* The shadow belongs to the case and to the handle, each on its own. One filter over the whole device would be worked out again each time a needle moves. */
@@ -1710,7 +1677,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell .display-window .visual{object-fit:fill;image-rendering:pixelated;background:#030405}
 /* SID keys: the label takes only the width of its text, so label and keys together sit in the middle of the panel */
 @media(min-width:701px){.c64-shell .control-top .sid-model-pair .sid-chip-label{width:auto!important;min-width:0!important}}
-/* On a phone the case top grows with the rising screen, so the EJECT key follows the logo's centre line instead of a fixed offset */
 /* Narrow phones: three knobs share the top row; STEREO ENHANCE and the SID keys get a second row of their own */
 @media(max-width:560px){
   .c64-shell .console>.control-top.control-top{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:0!important;align-items:stretch!important;padding:10px 4px 0!important}
@@ -1796,7 +1762,6 @@ html,body,#root{margin:0;min-height:100%}body{background:var(--ds-page)}
 .c64-shell:not(.jp) .console>.controls.transport-controls>button:not(#k) span.c64-legend{font-size:10px!important;line-height:1!important}
 @media(max-width:560px){.c64-shell:not(.jp) .console>.controls.transport-controls>button:not(#k) span.c64-legend{font-size:8px!important;letter-spacing:.08em!important}.c64-shell:not(.jp) .console>.controls.transport-controls{padding:6px!important;gap:5px!important}}
 /* Design 1b: the case is breadbin beige, the face is champagne-brushed, and a colour ribbon stands before the logo. */
-.c64-shell:not(.jp){--alu-hi:#e4dcc2;--alu-mid:#d3c9a9;--alu-lo:#bdb391}
 .device-stage>.c64-shell:not(.jp).c64-shell{background:var(--screw) left var(--screw-x,calc(var(--shell-pad,22px) + 10px)) top 14px/12px 12px no-repeat,var(--screw) right var(--screw-x,calc(var(--shell-pad,22px) + 10px)) top 14px/12px 12px no-repeat,var(--screw) left var(--screw-x,calc(var(--shell-pad,22px) + 10px)) bottom 10px/12px 12px no-repeat,var(--screw) right var(--screw-x,calc(var(--shell-pad,22px) + 10px)) bottom 10px/12px 12px no-repeat,var(--wood) left top/var(--shell-pad,22px) 420px repeat-y,var(--wood) right top/var(--shell-pad,22px) 420px repeat-y,linear-gradient(100deg,transparent 18%,#ffffff40 42%,transparent 62%),var(--alu-grain) 0 0/300px 300px,linear-gradient(180deg,#e0d7ba,#cbc1a2 38%,#b0a785)!important;border-color:#7d7358!important}
 .c64-shell:not(.jp) .console{background:var(--screw) 9px 9px/12px 12px no-repeat,var(--screw) right 9px top 9px/12px 12px no-repeat,var(--screw) 9px bottom 9px/12px 12px no-repeat,var(--screw) right 9px bottom 9px/12px 12px no-repeat,linear-gradient(100deg,transparent 18%,#ffffff55 42%,transparent 62%),var(--alu-grain) 0 0/300px 300px,linear-gradient(180deg,#e7dfc4,#d6ccab 50%,#c7bd9b)!important;border-color:#8a7f5f!important}
 .c64-shell:not(.jp) .boombox-brand .c64-badge::before{content:'';display:inline-block;width:46px;height:12px;margin-right:10px;background:linear-gradient(90deg,#c7523b 0 16.6%,#e08a2d 16.6% 33.3%,#e3c64a 33.3% 50%,#5fa650 50% 66.6%,#3c8fc2 66.6% 83.3%,#6c5eb5 83.3%)}

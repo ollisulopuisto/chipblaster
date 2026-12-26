@@ -916,6 +916,9 @@ function VUMeter({
       cap: HTMLCanvasElement | null = null,
       level = PIN,
       level2 = PIN,
+      held = PIN,
+      held2 = PIN,
+      wasPowered = false,
       alpha2 = 0.3,
       velocity = 0,
       velocity2 = 0,
@@ -1113,24 +1116,22 @@ function VUMeter({
       }
       const muted = s.on === false,
         target2 = hasSecond && !muted ? db2 : 0;
-      /* With the lamp out the needles lie against the stop pin, a little below the zero they stand at in silence. */ const drop =
-          (s.active && !muted) || (age < 1150 && !muted) ? 0 : PIN,
-        target = (muted ? 0 : db) + drop;
+      // With the power off the charge left in the meter drains away, and the needles sink with it to the stop pin, a little below the zero they stand at in silence.
+      const powered = !muted && (s.active || age < 1150),
+        drain = Math.exp(-dt / 0.55);
+      if (wasPowered && !powered) [held, held2] = [level, level2];
+      wasPowered = powered;
+      held = powered ? db : PIN + (held - PIN) * drain;
+      held2 = powered ? target2 : PIN + (held2 - PIN) * drain;
       alpha2 += ((hasSecond && s.active && !muted ? 1 : 0.3) - alpha2) * (1 - Math.exp(-dt / 0.35));
       const steps = Math.max(1, Math.ceil(dt / 0.004)),
         hStep = dt / steps;
-      if (muted) {
-        level = PIN;
-        velocity = 0;
-        level2 = PIN;
-        velocity2 = 0;
-      }
-      for (let j = 0; j < (muted ? 0 : steps); j++) {
+      for (let j = 0; j < steps; j++) {
         const w = 13.3,
           zt = 0.8;
-        velocity += ((target - level) * w * w - 2 * zt * w * velocity) * hStep;
+        velocity += ((held - level) * w * w - 2 * zt * w * velocity) * hStep;
         level += velocity * hStep;
-        velocity2 += ((target2 + drop - level2) * w * w - 2 * zt * w * velocity2) * hStep;
+        velocity2 += ((held2 - level2) * w * w - 2 * zt * w * velocity2) * hStep;
         level2 += velocity2 * hStep;
         if (level > 1) {
           level = 1;

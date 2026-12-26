@@ -373,6 +373,29 @@ test.describe('second needle', () => {
   });
 });
 
+// Notes where the first needle stands at each picture, and how long it takes to sink nine tenths of the way to its stop pin.
+const sinking = (page, press) => page.evaluate(async selector => {
+  const meter = document.querySelector('canvas.vu'), at = () => Number(meter.dataset.level);
+  while (at() < .2) await new Promise(requestAnimationFrame);
+  const from = at(), start = performance.now();
+  document.querySelector(selector).click();
+  while (at() > -.055 + (from + .055) * .1) await new Promise(requestAnimationFrame);
+  return performance.now() - start;
+}, press);
+
+test('the needles sink slowly when the power goes, and come to rest on the pin', async ({ page }) => {
+  await open(page, link(COMMANDO));
+  await playKey(page).click();
+  await sounds(page);
+  const pinned = () => expect.poll(() => page.locator('canvas.vu').first().evaluate(c => Number(c.dataset.level)), { message: 'on the pin' }).toBeLessThanOrEqual(-.054);
+  expect(await sinking(page, '[aria-label="Stop immediately"]'), 'milliseconds after a stop').toBeGreaterThan(900);
+  await pinned();
+  await playKey(page).click();
+  await sounds(page);
+  expect(await sinking(page, '.vu-unit button'), 'milliseconds after a mute').toBeGreaterThan(900);
+  await pinned();
+});
+
 const STIL = ['# SID Tune Information List', '', '/MUSICIANS/H/Hubbard_Rob/Commando.sid', 'COMMENT: Written by J\xfcrgen in', '         one night.', '(#1)', '  TITLE: The Test March', '(#2)', '  TITLE: Another March', ''].join('\r\n');
 const serveStil = async (page, answer) => {
   const calls = [];

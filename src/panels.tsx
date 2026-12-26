@@ -137,8 +137,9 @@ export function SpeakerDoors({ wide, onChange, onLatch, subtitle }: { wide: bool
   usePanel(root, wide, onChange, {
     // The travel of a door is exactly its own width.
     draw: p => { const rest = p === 0 ? 'off' : p === 1 ? 'on' : ''; if (root.current!.dataset.rest !== rest) root.current!.dataset.rest = rest; left.current!.style.transform = `translateX(${(p - 1) * 100}%)`; right.current!.style.transform = `translateX(${(1 - p) * 100}%)`; },
-    force: (_p, v, target) => (target ? 7 : -7) - 1.5 * v,
-    bounce: () => 0.16,
+    // Heavy doors on smooth rails: the hand leans in over the first eighth of the way, then they gather speed, roll on by their own weight and knock back a little off the stop.
+    force: (p, v, target) => (target ? 1 : -1) * 4.4 * (0.4 + 0.6 * Math.min(1, Math.abs(p - (1 - target)) / 0.12)) - 0.4 * v,
+    bounce: () => 0.22,
     onStop: onLatch
   }, {
     axis: 'x', accepts: () => true,

@@ -218,6 +218,27 @@ test('the speaker doors change the speakers; a press on a speaker does not', asy
   expect(await isMono()).toBe(before);
 });
 
+test('the speaker doors are heavy: they take their time, and they knock back off the stop', async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  const track = page.locator('.speaker-track');
+  await expect(track).toHaveAttribute('data-rest', /^(on|off)$/);
+  // The clock of the page stands still and is moved on by hand, so a busy machine measures the same.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const door = () => page.evaluate(() => Number(document.querySelector('.speaker-door').style.transform.match(/-?[\d.]+/)[0]) / 100);
+  for (const way of ['there', 'back']) {
+    const from = await door(), rest = await track.getAttribute('data-rest'), notes = [0];
+    await page.evaluate(() => document.querySelector('.speaker-door').click());
+    await expect(page.locator('.base-plate')).toHaveClass(rest === 'on' ? /plate-mono/ : /^(?!.*plate-mono)/);
+    while (notes.length < 120) { await page.clock.runFor(16); notes.push(Math.abs(await door() - from)); }
+    const stop = notes.findIndex(p => p > .95);
+    expect.soft(stop * 16, `milliseconds to the stop, ${way}`).toBeGreaterThan(740);
+    const turned = notes.findIndex((p, k) => k > stop && p < notes[k - 1]);
+    expect.soft(turned < 0 ? 0 : 1 - Math.min(...notes.slice(turned)), `knock back off the stop, ${way}`).toBeGreaterThan(.025);
+    expect(notes.at(-1), `at rest, ${way}`).toBe(1);
+  }
+});
+
 test('nothing of the panel shows through the open tune browser', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1050 });
   await open(page);

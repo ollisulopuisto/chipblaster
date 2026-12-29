@@ -865,10 +865,11 @@ function SidCore(samplerate, background_noise)
                 addr &= 0xFFFF;
                 switch (IR & 0xE0) {
                 case 0x00:
-                    memory[0x100 + SP] = PC % 256;
+                    //the 6510 pushes the high byte first; JSR leaves the address of its own last byte, which some players read off the stack
+                    memory[0x100 + SP] = (PC + 1) / 256;
                     SP--;
                     SP &= 0xFF;
-                    memory[0x100 + SP] = PC / 256;
+                    memory[0x100 + SP] = (PC + 1) % 256;
                     SP--;
                     SP &= 0xFF;
                     memory[0x100 + SP] = ST;
@@ -885,10 +886,10 @@ function SidCore(samplerate, background_noise)
                     }//BIT
 
                     else {
-                        memory[0x100 + SP] = (PC + 2) % 256;
+                        memory[0x100 + SP] = (PC + 1) / 256;
                         SP--;
                         SP &= 0xFF;
-                        memory[0x100 + SP] = (PC + 2) / 256;
+                        memory[0x100 + SP] = (PC + 1) % 256;
                         SP--;
                         SP &= 0xFF;
                         PC = memory[addr] + memory[addr + 1] * 256 - 1;
@@ -913,7 +914,7 @@ function SidCore(samplerate, background_noise)
                         T = memory[0x100 + SP];
                         SP++;
                         SP &= 0xFF;
-                        PC = memory[0x100 + SP] + T * 256 - 1;
+                        PC = T + memory[0x100 + SP] * 256 - 1;
                         cycles = 6;
                     }
                     break;
@@ -932,7 +933,7 @@ function SidCore(samplerate, background_noise)
                         T = memory[0x100 + SP];
                         SP++;
                         SP &= 0xFF;
-                        PC = memory[0x100 + SP] + T * 256 - 1;
+                        PC = T + memory[0x100 + SP] * 256;
                         cycles = 6;
                     }
                     break;

@@ -89,6 +89,51 @@ for (const enhanced of [false, true]) test(`a shared tune plays, pauses and stop
   await silent(page);
 });
 
+// Holds the tune back until the returned function is called, as a slow archive does.
+const holdTune = async (page) => {
+  let release;
+  const held = new Promise(done => { release = done; });
+  await page.route(/modland/, async r => { await held; await r.fallback(); });
+  return release;
+};
+
+test('a press on play while the tune is still being fetched starts it when it arrives', async ({ page }) => {
+  const release = await holdTune(page);
+  await open(page, link(COMMANDO));
+  await playKey(page).click();
+  await expect(playKey(page)).toHaveClass(/depth-play/);
+  await page.waitForTimeout(300);
+  release();
+  await plays(page, COMMANDO);
+  await expect(playKey(page)).toHaveClass(/depth-play/);
+});
+
+for (const [what, answer] of [['cannot be fetched', { status: 503 }], ['is no SID file', { body: 'x'.repeat(500), headers: { 'access-control-allow-origin': '*' } }]])
+  test(`the play key comes back up when the tune ${what}`, async ({ page }) => {
+    let release;
+    const held = new Promise(done => { release = done; });
+    await page.route(/modland/, async r => { await held; await r.fulfill(answer); });
+    await open(page, link(COMMANDO));
+    await playKey(page).click();
+    await expect(playKey(page)).toHaveClass(/depth-play/);
+    release();
+    await expect(playKey(page)).toHaveClass(/depth-stop/);
+  });
+
+test('a stop takes back a press on play made while the tune is being fetched', async ({ page }) => {
+  const release = await holdTune(page);
+  await open(page, link(COMMANDO));
+  await playKey(page).click();
+  await page.getByLabel('Stop immediately').click();
+  release();
+  await expect(page.locator('.transport-controls').getByLabel('Next song')).toBeEnabled();
+  await page.waitForTimeout(1500);
+  await expect(playKey(page)).toHaveClass(/depth-stop/);
+  await silent(page);
+  await playKey(page).click();
+  await plays(page, COMMANDO);
+});
+
 for (const enhanced of [false, true]) test(`sound asked for while a tune is loading is no error, ${enhanced ? 'enhanced' : 'lite'} engine`, async ({ page }) => {
   await page.addInitScript(on => {
     localStorage.setItem('chipblaster-enhanced', on ? 'on' : 'off');

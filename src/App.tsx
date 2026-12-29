@@ -2103,6 +2103,9 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [queue, playedIds]);
   const browserAutoPlayRef = useRef(false);
+  // The play key works while a tune is still being fetched: the press is kept, and the tune starts when it arrives.
+  const loadsRef = useRef(0),
+    playPressedRef = useRef(false);
   const lastTuneTapRef = useRef<{ path: string; at: number }>({ path: '', at: 0 });
   const spoolTimerRef = useRef<number | null>(null);
   const cueTimerRef = useRef<number | null>(null);
@@ -2680,7 +2683,7 @@ export function App() {
     );
   };
   const open = async (blob: Blob, name: string, origin = 'Your file') => {
-    setTransportMode('stop');
+    if (!playPressedRef.current) setTransportMode('stop');
     try {
       seekTokenRef.current++;
       setSeeking(false);
@@ -2708,11 +2711,12 @@ export function App() {
         setSubtunes(p.getsubtunes());
         setSubtune(0);
         setPlaying(false);
-        if (queueAutoPlayRef.current || radioAutoPlayRef.current || browserAutoPlayRef.current) {
+        if (queueAutoPlayRef.current || radioAutoPlayRef.current || browserAutoPlayRef.current || playPressedRef.current) {
           const radioStarting = radioAutoPlayRef.current;
           queueAutoPlayRef.current = false;
           radioAutoPlayRef.current = false;
           browserAutoPlayRef.current = false;
+          playPressedRef.current = false;
           void p.audioContext
             .resume()
             .then(() => {
@@ -2748,6 +2752,7 @@ export function App() {
       loadedNameRef.current = name.replace(/\.sid$/i, '');
       return true;
     } catch (e) {
+      setTransportMode('stop');
       setError(e instanceof Error ? e.message : String(e));
       setPlaying(false);
       return false;
@@ -2858,6 +2863,8 @@ export function App() {
     await Promise.all([worker(), worker(), worker()]);
   };
   const openOnline = async (path: string): Promise<boolean> => {
+    loadsRef.current++;
+    playPressedRef.current = false;
     setLoadingOnline(true);
     setError('');
     setSharePath(null);
@@ -2901,8 +2908,14 @@ export function App() {
           (e instanceof Error && e.name === 'AbortError' ? 'the mirror took too long to answer' : e instanceof Error ? e.message : String(e)) +
           ' Try another tune.',
       );
+      // The tune that the press was meant for never came. An earlier tune may be playing instead, and goes on.
+      if (playPressedRef.current && !loadedBytesRef.current) {
+        setTransportMode('stop');
+        setPlaying(false);
+      }
       return false;
     } finally {
+      if (--loadsRef.current === 0) playPressedRef.current = false;
       setLoadingOnline(false);
     }
   };
@@ -3343,6 +3356,7 @@ export function App() {
   };
   const stop = () => {
     stopsRef.current++;
+    playPressedRef.current = false;
     stopRadio();
     setTransportMode('stop');
     endCue();
@@ -3380,6 +3394,7 @@ export function App() {
     if (radioRef.current && force === 'pause') stopRadio();
     const shouldPause = force ? force === 'pause' : playing;
     setTransportMode(shouldPause ? 'pause' : 'play');
+    if (loadsRef.current) playPressedRef.current = !shouldPause;
     endCue();
     const p = playerRef.current;
     if (!p || seeking) return;

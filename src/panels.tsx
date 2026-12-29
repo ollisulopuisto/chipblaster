@@ -7,8 +7,8 @@ const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 type Motion = {
-  /** Draws position p: 0 is off or shut, 1 is on or open. */
-  draw: (p: number) => void;
+  /** Draws position p: 0 is off or shut, 1 is on or open. `still`: the panel has come to rest there, and does not merely touch the stop before it knocks back. */
+  draw: (p: number, still: boolean) => void;
   /** Acceleration, in travels per second squared, on the way to `target`. */
   force: (p: number, v: number, target: number) => number;
   /** Share of the speed that is left after hitting the end stop. */
@@ -21,9 +21,9 @@ type Motion = {
 class PanelDrive {
   p: number; v = 0; target: number;
   private raf = 0; private last = 0; private hit = false;
-  constructor(at: number, private m: Motion) { this.p = this.target = at; m.draw(at); }
-  jump(to: number) { this.halt(); this.p = this.target = to; this.v = 0; this.m.draw(to); }
-  hold(p: number) { this.halt(); this.p = clamp(p, 0, 1); this.m.draw(this.p); }
+  constructor(at: number, private m: Motion) { this.p = this.target = at; m.draw(at, true); }
+  jump(to: number) { this.halt(); this.p = this.target = to; this.v = 0; this.m.draw(to, true); }
+  hold(p: number) { this.halt(); this.p = clamp(p, 0, 1); this.m.draw(this.p, false); }
   run(target: number, v = 0) {
     this.halt(); this.target = target; this.v = v; this.hit = false; this.last = performance.now();
     this.raf = requestAnimationFrame(this.step);
@@ -47,7 +47,7 @@ class PanelDrive {
       }
     }
     if (done) { this.p = this.target; this.v = 0; this.raf = 0; } else this.raf = requestAnimationFrame(this.step);
-    this.m.draw(this.p);
+    this.m.draw(this.p, done);
   };
 }
 
@@ -67,7 +67,7 @@ function usePanel(root: React.RefObject<HTMLElement | null>, on: boolean, onChan
   useLayoutEffect(() => {
     const el = root.current!;
     const d = drive.current = new PanelDrive(live.current.on ? 1 : 0, {
-      draw: p => live.current.motion.draw(p), force: (p, v, t) => live.current.motion.force(p, v, t),
+      draw: (p, still) => live.current.motion.draw(p, still), force: (p, v, t) => live.current.motion.force(p, v, t),
       bounce: t => live.current.motion.bounce(t), onStop: () => live.current.motion.onStop()
     });
     let hold: { id: number; x: number; y: number; p0: number; at: HTMLElement; claimed: boolean; trail: [number, number][] } | null = null;
@@ -136,7 +136,7 @@ export function SpeakerDoors({ wide, onChange, onLatch, subtitle }: { wide: bool
   const root = useRef<HTMLDivElement>(null), left = useRef<HTMLDivElement>(null), right = useRef<HTMLDivElement>(null);
   usePanel(root, wide, onChange, {
     // The travel of a door is exactly its own width.
-    draw: p => { const rest = p === 0 ? 'off' : p === 1 ? 'on' : ''; if (root.current!.dataset.rest !== rest) root.current!.dataset.rest = rest; left.current!.style.transform = `translateX(${(p - 1) * 100}%)`; right.current!.style.transform = `translateX(${(1 - p) * 100}%)`; },
+    draw: (p, still) => { const rest = still ? (p ? 'on' : 'off') : ''; if (root.current!.dataset.rest !== rest) root.current!.dataset.rest = rest; left.current!.style.transform = `translateX(${(p - 1) * 100}%)`; right.current!.style.transform = `translateX(${(1 - p) * 100}%)`; },
     // Heavy doors on smooth rails: the hand leans in over the first eighth of the way, then they gather speed, roll on by their own weight and knock back a little off the stop.
     force: (p, v, target) => (target ? 1 : -1) * 4.4 * (0.4 + 0.6 * Math.min(1, Math.abs(p - (1 - target)) / 0.12)) - 0.4 * v,
     bounce: () => 0.22,

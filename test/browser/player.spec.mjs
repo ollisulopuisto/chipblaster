@@ -284,6 +284,28 @@ test('the speaker doors are heavy: they take their time, and they knock back off
   }
 });
 
+test('the speaker doors say that they rest only once they do, not while they knock against the stop', async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  const track = page.locator('.speaker-track');
+  await expect(track).toHaveAttribute('data-rest', /^(on|off)$/);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  // The doors reach the stop somewhere within a picture. Pressed at eight moments, 2 ms apart, they reach it at every point there is.
+  for (let trip = 0; trip < 8; trip++) {
+    const from = await track.getAttribute('data-rest');
+    await page.clock.runFor(16 * 5 + 2);
+    await page.evaluate(() => document.querySelector('.speaker-door').click());
+    await expect(page.locator('.base-plate')).toHaveClass(from === 'on' ? /plate-mono/ : /^(?!.*plate-mono)/);
+    const told = [];
+    for (let k = 0; k < 150; k++) {
+      await page.clock.runFor(16);
+      const now = await track.getAttribute('data-rest');
+      if (now !== (told.at(-1) ?? from)) told.push(now);
+    }
+    expect.soft(told, `trip ${trip + 1}, from ${from}`).toEqual(['', from === 'on' ? 'off' : 'on']);
+  }
+});
+
 test('nothing of the panel shows through the open tune browser', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1050 });
   await open(page);
